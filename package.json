@@ -1,0 +1,11 @@
+{
+  "name": "priority-derby",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PRIORITY DERBY: classroom workshop game on requirements prioritization",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node tests/engine.test.js && node tests/load.test.js && node tests/server.test.js"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+data/*
+!data/.gitkeep
+shots/*
+!shots/.gitkeep
+__pycache__/
+*.pyc
+design/canvas-src/page.html
+.DS_Store

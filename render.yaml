@@ -1,0 +1,15 @@
+# Render Blueprint: one free Node web service. Zero dependencies, so there is no build step to speak of.
+services:
+  - type: web
+    name: priority-derby
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: echo "no dependencies"
+    startCommand: npm start
+    healthCheckPath: /api/info
+    envVars:
+      - key: HOST_KEY
+        sync: false
+      - key: NODE_VERSION
+        value: "22"
