@@ -162,6 +162,24 @@ A['shuffle'] = svg('<path d="M30 40 q20 -28 54 -22" fill="none" stroke="' + C['t
                    '<g transform="rotate(-12 80 62)"><rect x="54" y="36" width="52" height="52" rx="11" fill="' + C['purple'] + '"/>'
                    + ''.join('<circle cx="%d" cy="%d" r="5" fill="#fff" stroke="none"/>' % (x, y) for x, y in ((68, 50), (92, 50), (80, 62), (68, 74), (92, 74))) + '</g>'
                    + star(134, 30, 6, C['yellow']) + star(26, 92, 5, C['yellow']))
+# ---------------- Phase 1 rework: new racer items and Ultimates (same ink, stroke and glow) ----------------
+CHEV = lambda x, c: '<path d="M%d 34 L%d 60 L%d 86 L%d 86 L%d 60 L%d 34 Z" fill="%s"/>' % (x, x + 26, x, x + 14, x + 40, x + 14, c)
+A['acceleration'] = svg(CHEV(30, C['yellow']) + CHEV(58, C['orange']) + CHEV(86, C['red']) + star(132, 28, 6, C['yellow']))
+A['skill_recovery'] = svg('<path d="M112 60 a32 32 0 1 1 -10 -23" fill="none" stroke="' + C['teal'] + '" stroke-width="9"/>'
+                          '<path d="M96 22 l12 16 l-18 4 Z" fill="' + C['teal'] + '"/><circle cx="80" cy="60" r="18" fill="' + C['cyan'] + '"/>'
+                          '<path d="M80 50 v20 M70 60 h20" stroke="#fff" stroke-width="6"/>')
+A['accel_core'] = svg('<ellipse cx="80" cy="60" rx="58" ry="20" fill="none" stroke="' + C['purple'] + '" stroke-width="4" transform="rotate(-18 80 60)"/>'
+                      '<circle cx="80" cy="60" r="26" fill="' + C['gold'] + '"/><circle cx="80" cy="60" r="14" fill="' + C['yellow'] + '"/>'
+                      '<path d="M72 50 l10 10 l-10 10 M82 50 l10 10 l-10 10" fill="none" stroke="' + K + '" stroke-width="4"/>'
+                      '<ellipse cx="80" cy="60" rx="58" ry="20" fill="none" stroke="' + C['lilac'] + '" stroke-width="4" transform="rotate(22 80 60)"/>' + star(132, 24, 6, C['yellow']))
+A['stamina_over'] = svg('<rect x="68" y="12" width="24" height="12" rx="3" fill="' + C['brown'] + '"/><path d="M70 24 h20 v8 q14 6 14 22 v40 q0 10 -10 10 h-28 q-10 0 -10 -10 v-40 q0 -16 14 -22 Z" fill="' + C['gold'] + '"/>'
+                        + star(80, 68, 16, '#fff') + '<path d="M68 38 v10" ' + HI + '/>' + star(124, 30, 6, C['yellow']) + star(36, 86, 5, C['yellow']))
+A['second_wind'] = svg('<path d="M24 44 h70 q16 0 16 -14 q0 -12 -12 -12 q-10 0 -12 9" fill="none" stroke="' + C['teal'] + '" stroke-width="7"/>'
+                       '<path d="M24 66 h96 q16 0 16 14 q0 12 -12 12 q-10 0 -12 -9" fill="none" stroke="' + C['cyan'] + '" stroke-width="7"/>'
+                       '<path d="M40 88 q-8 -8 -2 -14 q6 -4 10 2 q4 -6 10 -2 q6 6 -18 14 Z" fill="' + C['rose'] + '"/>')
+A['guardian_sig'] = svg('<path d="M80 22 L110 32 Q110 78 80 98 Q50 78 50 32 Z" fill="' + C['green'] + '"/>'
+                        '<path d="M66 58 l10 10 l18 -20" fill="none" stroke="#fff" stroke-width="7"/>'
+                        '<path d="M122 36 q12 24 0 48 M132 26 q20 34 0 68 M38 36 q-12 24 0 48 M28 26 q-20 34 0 68" fill="none" stroke="' + C['teal'] + '" stroke-width="4"/>')
 # fallback for host-made cards: clearly a generic card symbol, not a fake picture
 A['default'] = svg('<rect x="48" y="16" width="64" height="88" rx="8" fill="#fff"/><path d="M60 36 h40 M60 50 h40 M60 64 h28" stroke="' + C['grey'] + '" stroke-width="5"/>'
                    + star(98, 86, 9, C['gold']))

@@ -56,7 +56,7 @@ python3 tests/cards_review.py 390 844 iphone  # ภาพหน้าจอก�
 
 ## โครงสร้าง
 - `server/server.js` เซิร์ฟเวอร์ (node:http, Server-Sent Events, POST action) · `server/vendor/qrcode` ตัวสร้าง QR (Apache-2.0)
-- `public/engine.js` กติกาทั้งหมด ใช้ร่วมกันทั้งเซิร์ฟเวอร์และเบราว์เซอร์
+- `public/scenarios.js (คลังสถานการณ์ 24 ชุด), engine.js` กติกาทั้งหมด ใช้ร่วมกันทั้งเซิร์ฟเวอร์และเบราว์เซอร์
 - `public/app.js` การเชื่อมต่อ เสียง ลากวาง · `public/views-*.js` หน้าผู้เล่น Host Projector · `public/chara.js` ตัวละครสาวม้าอนิเมะ 2D (แม่แบบใน `public/chara-art.js` สร้างด้วย `tools/gen_anime.py`)
 
 ## ข้อจำกัด

@@ -7,7 +7,7 @@
   H.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   H.mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   H.GATES = [['#D7262E', '#fff'], ['#ffffff', '#111d20'], ['#1D4FB8', '#fff'], ['#FFD400', '#111d20'], ['#0B7F38', '#fff'], ['#111111', '#FFD400'], ['#F47A20', '#111d20'], ['#F7A1C4', '#111d20'], ['#2BB5B8', '#111d20'], ['#6B2D8F', '#fff']];
-  H.STEP_TH = { join: 'ลงทะเบียน', intro: 'แนะนำ', criteria: 'เลือกเกณฑ์', scenario: 'สถานการณ์', task: 'ภารกิจหลัก', rank: 'จัดอันดับตามเกณฑ์', open: 'คำถามปลายเปิด + โบนัส', reveal: 'เฉลย', top10: 'ล็อก Top 10', world: 'เปลี่ยนโลก', alloc: 'แบ่ง 100 Gold', shopBrief: 'เตรียมเปิดร้าน', shopOpen: 'ร้านเปิด', shopWrap: 'ปิดร้าน', auctionBrief: 'เตรียมประมูล', lot: 'ประมูล', auctionWrap: 'สรุปประมูล', raceBrief: 'เตรียมแข่ง', raceRun: 'กำลังแข่ง', raceResult: 'ผลการแข่ง', conclusion: 'สรุป' };
+  H.STEP_TH = { join: 'QR Lobby', profile: 'ชื่อ บทบาท ชุด', criteria: 'เลือกเกณฑ์', scenario: 'สถานการณ์', task: 'ภารกิจหลัก', rank: 'จัดอันดับตามเกณฑ์', open: 'คำถามปลายเปิด', reveal: 'เฉลย', wall: 'Response Wall + คะแนน', top10: 'ล็อก Top 10', shopBrief: 'เตรียมเปิดร้าน', shopOpen: 'ร้านเปิด', shopWrap: 'ปิดร้าน', auctionBrief: 'เตรียมประมูล', lot: 'ประมูล', auctionMid: 'สลับเฟสประมูล', auctionWrap: 'สรุปประมูล', raceBrief: 'เตรียมแข่ง', raceRun: 'กำลังแข่ง', raceResult: 'ผลการแข่ง', conclusion: 'สรุป' };
   // Anime character as a cached image (chara.js). Small sizes show head and shoulders so faces stay readable.
   H.avatar = (av, n, size) => {
     size = size || 56; const bust = size < 60;
@@ -25,13 +25,14 @@
     };
     return '<svg viewBox="0 0 160 120" width="' + (w || 160) + '" height="' + Math.round((w || 160) * 0.75) + '" role="img" aria-label="ภาพประกอบธีม">' + (S[kind] || S.shop) + '</svg>';
   };
-  H.themeOf = (crit) => { const t = PD.THEMES[crit], e = (H.room.s.themeEdits || {})[crit] || {}; return { name: e.name || t.name, desc: e.desc || t.desc, scene: e.scene || t.scene, constraint: e.constraint || PD.CONSTRAINT[crit], event: e.event || PD.EVENT[crit] }; };
-  H.critChips = (picks) => picks ? picks.map((c, i) => '<span class="chip"><b class="num">×' + (3 - i) + '</b> ' + PD.CRIT_TH[c] + '</span>').join('') : '<span class="chip">ยังไม่เลือกเกณฑ์</span>';
+  // A criterion's world (name, scene) and the constraint / event it adds when ranked 2 or 3. Host edits override the defaults.
+  H.worldOf = (crit) => { const w = PD.WORLDS[crit], e = (H.room.s.themeEdits || {})[crit] || {}; return { name: e.name || w.name, scene: e.scene || w.scene, constraint: e.constraint || PD.CONSTRAINT[crit], event: e.event || PD.EVENT[crit] }; };
+  H.critChips = (picks) => picks ? picks.map((c, i) => '<span class="chip"><b class="num">' + (i + 1) + '</b>' + window.PDART.crit(c, 14) + ' ' + PD.CRIT_TH[c] + ' <span class="muted">×' + (3 - i) + '</span></span>').join('') : '<span class="chip">ยังไม่เลือกเกณฑ์</span>';
   H.nick = (id) => { const p = H.room.player(id); return p ? p.nick : '-'; };
   H.player = () => H.me && H.room.player(H.me);
 
   // ---------- state ----------
-  const UI0 = () => ({ nick: '', role: '', picks: [], av: { hair: 1, style: 0, silk: 2, pattern: 2, acc: 1 }, avDone: false, pose: 'idle', sel: null, placed: {}, rank: {}, ans: {}, flip: {}, budget: {}, raceItem: null, raceTarget: null, gsMode: 'support', bidAdd: 2, msg: null, tests: null, load: null, resetArm: false, cfgOpen: null });
+  const UI0 = () => ({ nick: '', role: '', picks: [], av: { hair: 1, style: 0, silk: 2, pattern: 2, acc: 1 }, avDone: false, pose: 'idle', sel: null, placed: {}, rank: {}, ans: {}, raceItem: null, raceTarget: null, freeMode: null, bidAdd: 2, msg: null, tests: null, load: null, resetArm: false, cfgOpen: null });
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} } };
   H.store = store;
   H.ui = UI0(); H.me = null; H.speed = 1; H.room = PD.Room.restore(new PD.Room(1).s); H.online = false;
@@ -97,7 +98,7 @@
   H.tap = () => { tapQ++; const r = H.player() && H.room.s.race && H.room.s.race.runners[H.me]; if (r) { r.taps++; } };
   const LIVE = {
     minute: () => { const base0 = PD.STEPS.slice(0, H.room.s.step + 1).reverse().find((x) => x.min != null).min; const into = (H.room.s.t - H.room.s.stepAt) / 1000; return H.mmss((base0 * 60 + Math.max(0, into)) * 1000); },
-    stepname: () => { const st = H.room.step(), g = PD.GAMES[st.phase]; return (g ? g.title.split(' · ')[0] + ' · ' : '') + H.STEP_TH[st.kind]; },
+    stepname: () => { const st = H.room.step(), g = PD.TECH[st.phase]; return (g ? g.title.split(' · ')[0] + ' · ' : '') + H.STEP_TH[st.kind]; },
     timer: () => H.mmss(H.room.stepLeft())
   };
   H.LIVE = LIVE;
@@ -150,7 +151,6 @@
     const st = PD.STEPS[b.step];
     if (a.lot && b.lot && a.lot.lot === b.lot.lot) { if (b.lot.top > a.lot.top) sfx('bid'); if (b.lot.closed && !a.lot.closed) sfx('sold'); }
     if (st.kind === 'raceRun' && PD.STEPS[a.step].kind !== 'raceRun') sfx('go');
-    if (H.view === 'projector') { for (const g of PD.GAME_IDS) if (a.games[g] && b.games[g] && b.games[g].bonus.length > a.games[g].bonus.length) { sfx('ding'); break; } }
     if (H.view === 'player' && H.me) { const pa = a.players[H.me], pb = b.players[H.me]; if (pa && pb && pb.notes.length && (pa.notes.length !== pb.notes.length || pa.notes[pa.notes.length - 1]?.t !== pb.notes[pb.notes.length - 1]?.t)) sfx(pb.notes[pb.notes.length - 1].tone === 'bad' ? 'bad' : 'ok'); }
   }
 
@@ -160,7 +160,10 @@
   document.addEventListener('pointerdown', (e) => {
     const g = e.target.closest('[data-drag]'); if (!g) return;
     press = { g, x: e.clientX, y: e.clientY, pid: e.pointerId };
+    // Android Chrome sends pointercancel once it decides a touch is a scroll; capturing now (with touch-action:none on the handle) keeps the drag ours.
+    try { g.setPointerCapture(e.pointerId); } catch (x) {}
   });
+  document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('[data-drag]')) e.preventDefault(); });
   const startDrag = (e) => {
     const g = press.g; press = null;
     const card = g.closest('[data-card]') || g, r = card.getBoundingClientRect();
