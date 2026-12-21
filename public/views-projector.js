@@ -17,47 +17,58 @@
       '<h1 class="pt" style="font-size:5.4cqw">PRIORITY DERBY</h1>' +
       '<div class="row" style="gap:2cqw;align-items:baseline"><span class="num pcount">' + n + '<span>/' + PD.CFG.maxPlayers + '</span></span><span class="pl">คนในห้อง · เลือกเกณฑ์แล้ว ' + ps.filter((p) => p.crit).length + ' · เริ่มใน <b class="num" data-live="timer"></b></span></div>' +
       (n >= PD.CFG.maxPlayers ? '<div class="pbox" style="color:var(--ngold);font-weight:700;font-size:1.6cqw;margin-top:.6cqw">ROOM FULL · ห้องเต็มแล้ว</div>' : '') +
-      '<div class="ph" style="color:var(--np1);margin-top:1.2cqw">ROLE WALL</div><div class="pgrid rolewall">' + cards + '</div></div></div>';
+      (st.kind === 'criteria' ? '<div class="ph" style="color:var(--np1);margin-top:1.2cqw">เกณฑ์ 6 ข้อ · เลือก 3 ข้อ เรียงจากสำคัญที่สุด (×3 ×2 ×1)</div><div class="pgrid critp">' +
+        PD.CRIT.map((c) => '<div class="pbox"><span class="ci" style="background:' + ART.CRIT_COLOR[c] + '">' + ART.crit(c, 40) + '</span><div><b>' + PD.CRIT_TH[c] + '</b><span class="ps">' + PD.CRIT_EN[c] + '</span><div class="pl">' + PD.CRIT_DESC[c] + '</div></div></div>').join('') + '</div>'
+        : '<div class="ph" style="color:var(--np1);margin-top:1.2cqw">ROLE WALL</div><div class="pgrid rolewall">' + cards + '</div>') + '</div></div>';
+  }
+  const LV = ['น้อย', 'กลาง', 'มาก'], LH = ['ต่ำ', 'กลาง', 'สูง'];
+  // Everything to read lives here: the full card with its facts, big enough to read from the back row.
+  function cardFacts(g, c) {
+    if (g === 'evc') return '<div class="pf"><span class="pt2 v">ได้' + LV[c.tags.benefit] + '</span><span class="pt2 v">ขาดแล้วเสีย' + LV[c.tags.penalty] + '</span><span class="pt2 r">จ่าย' + LV[c.tags.cost] + '</span><span class="pt2 r">เสี่ยง' + LV[c.tags.risk] + '</span></div>';
+    if (g === 'wsjf') return '<div class="pf"><span class="pt2 r">รอแล้วเสีย' + LH[c.v - 1] + '</span><span class="pt2 y">ด่วน' + LH[c.u - 1] + '</span><span class="pt2 ' + (c.size === 1 ? 'v' : 'r') + '">งาน' + PD.SIZE3[c.size] + '</span></div><div class="ps">กำหนด ' + c.dl + ' · ' + c.loss + '</div>';
+    if (g === 'kano') return '<div class="pq y">มี: "' + c.say[0] + '"</div><div class="pq n">ไม่มี: "' + c.say[1] + '"</div>';
+    return '<div class="ps">' + (c.desc || '') + '</div>';
   }
   function cardsRow(pk, g) {
-    return '<div class="pgrid" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + pk.cards.map((c, i) => '<div class="pbox">' + ART.cardPic(c, 'full', pk.world) + '<div class="num" style="color:var(--np2);font-size:1.4cqw;margin-top:.6cqw">' + (i + 1) + '</div><div style="font-size:1.6cqw;font-weight:700;color:#fff;line-height:1.3">' + c.name + '</div><div class="ps">' + (c.desc || '') + '</div>' +
-      (g === 'wsjf' ? '<div class="ps" style="margin-top:.3cqw">Deadline ' + c.dl + ' · งาน' + PD.SIZE3[c.size] + '</div>' : '') + (g === 'kano' ? '<div class="ps" style="margin-top:.3cqw">"' + c.say[0] + '" / "' + c.say[1] + '"</div>' : '') + '</div>').join('') + '</div>';
+    return '<div class="pgrid" style="grid-template-columns:repeat(4,minmax(0,1fr))">' + pk.cards.map((c, i) => '<div class="pbox pcard">' + ART.cardPic(c, 'full', pk.world) + '<div style="font-size:1.8cqw;font-weight:700;color:#fff;line-height:1.25;margin-top:.5cqw"><span class="num" style="color:var(--np2)">' + (i + 1) + '</span> ' + c.name + '</div>' + cardFacts(g, c) + '</div>').join('') + '</div>';
   }
-  function worldStrip(R, h, pk) {
-    const w = pk.world, t = h.worldOf(w);
-    return '<div class="row" style="flex-wrap:nowrap;gap:1.4cqw;margin:.4cqw 0 1cqw"><span class="pbox" style="padding:.4cqw;background:' + ART.WORLD_TINT[w] + '">' + h.scene(t.scene, 120).replace('width="120" height="90"', 'width="100%" height="100%" style="width:9cqw;height:6.75cqw;display:block"') + '</span><div><div class="ph" style="color:var(--np1)">' + ART.crit(w, 18) + ' โลกของห้อง: ' + h.esc(t.name) + (R.s.themeOverride ? ' · Host เลือก' : '') + '</div><div style="font-size:2.2cqw;font-weight:700;color:#fff">' + h.esc(pk.title) + '</div><div class="pl">' + h.esc(pk.story) + '</div></div></div>';
-  }
-  // Response Wall: 6 answers a page, rotating every 8 seconds unless the Host pauses. Order is arrival time, never a ranking.
-  function wall(R, h, game) {
-    const list = R.wallList({ game }), per = 6, pages = Math.max(1, Math.ceil(list.length / per)), pg = R.wallPage(pages) % pages, w = R.s.wall;
-    const items = list.slice(pg * per, pg * per + per);
-    return '<div class="row" style="justify-content:space-between"><span class="ph" style="color:var(--ngold)">RESPONSE WALL · ' + list.length + ' คำตอบ' + (w.fw ? ' · โลก ' + PD.WORLDS[w.fw].name : '') + '</span><span class="ps num">หน้า ' + (pg + 1) + '/' + pages + (w.paused ? ' · หยุดหมุน' : '') + '</span></div>' +
-      '<div class="pgrid wallg">' + (items.length ? items.map((x) => { const p = R.player(x.id); return '<div class="pbox wa' + (x.hi ? ' hi' : '') + '"><div class="wt">"' + h.esc(x.text) + '"</div><div class="ps">' + (w.anon ? 'ผู้เข้าร่วม' : h.esc(p.nick) + ' · ' + h.esc(p.role)) + '</div><div class="ps">' + ART.crit(x.world, 13) + ' ' + PD.WORLDS[x.world].name + ' · ' + PD.TECH[x.game].title.split(' · ')[0] + '</div></div>'; }).join('') : '<div class="pbox ps">รอคำตอบแรก</div>') + '</div>' +
-      '<p class="ps" style="margin-top:.8cqw">ไม่มีถูกผิด ไม่มีคะแนน และไม่จัดอันดับคำตอบ</p>';
+  const HOWTO = { moscow: 'แตะ M / S / C / W ทีละการ์ด', kano: 'อ่านเสียงลูกค้า แล้วแตะหมวด Kano', evc: 'ดูสิ่งที่ได้ (เขียว) เทียบสิ่งที่จ่าย (แดง)', wsjf: 'แตะงานเรียงลำดับ 1 → 4' };
+  function storyStrip(R, h, pk, g) {
+    const w = R.world();
+    return '<div class="row" style="flex-wrap:nowrap;gap:1.4cqw;margin:.4cqw 0 1cqw"><span class="pbox" style="padding:.4cqw;background:' + ART.WORLD_TINT[w] + '">' + h.scene(PD.WORLDS[w].scene, 120).replace('width="120" height="90"', 'width="100%" height="100%" style="width:9cqw;height:6.75cqw;display:block"') + '</span><div style="flex:1"><div style="font-size:2.4cqw;font-weight:700;color:#fff">' + h.esc(pk.title) + '</div><div class="pl">' + h.esc(pk.story) + '</div></div>' +
+      '<div class="pbox phow"><div class="ph" style="color:var(--ngold)">บนมือถือ</div><div>' + HOWTO[g] + '</div><div>แล้วเลือก ★ การ์ดเด็ด ที่ตรงเกณฑ์ตัวเอง</div></div></div>';
   }
   function leaders(R, h, n) {
-    return R.ranked().slice(0, n).map((p, i) => '<div class="row" style="justify-content:space-between;font-size:1.5cqw;padding:.3cqw 0;border-bottom:1px solid var(--night3)"><span><b class="num" style="color:' + (i ? 'var(--nmuted)' : 'var(--ngold)') + '">' + (i + 1) + '</b> <b style="color:#fff">' + h.esc(p.nick) + '</b> <span class="ps">' + h.esc(p.role) + '</span></span><span class="num" style="color:var(--ngold)">' + R.total(p) + '</span></div>').join('');
+    return R.ranked().slice(0, n).map((p, i) => '<div class="row" style="justify-content:space-between;font-size:1.5cqw;padding:.3cqw 0;border-bottom:1px solid var(--night3)"><span><b class="num" style="color:' + (i ? 'var(--nmuted)' : 'var(--ngold)') + '">' + (i + 1) + '</b> <b style="color:#fff">' + h.esc(p.nick) + '</b></span><span class="num" style="color:var(--ngold)">' + R.total(p) + (p.bonus ? '<small style="color:' + (p.bonus > 0 ? 'var(--nbuff)' : 'var(--ndebuff)') + '"> ' + (p.bonus > 0 ? '+' : '') + p.bonus + '</small>' : '') + '</span></div>').join('');
   }
-  function keyLabel(g, k) {
-    if (g === 'moscow') return { M: 'MUST', S: 'SHOULD', C: 'COULD', W: "WON'T" }[k];
-    if (g === 'kano') return PD.KANO_TH[k] || '-';
-    if (g === 'evc') return (PD.EVC_BINS.find((x) => x[0] === k) || [0, '-'])[1];
-    return PD.TECH.wsjf.slots[k];
+  const OPT = { moscow: [['M', 'MUST'], ['S', 'SHOULD'], ['C', 'COULD'], ['W', "WON'T"]], kano: PD.KANO_CLS.map((k) => [k, PD.KANO_TH[k]]), evc: PD.EVC_BINS, wsjf: PD.TECH.wsjf.slots.map((x, i) => [i, x]) };
+  const keyLabel = (g, k) => (OPT[g].find((o) => o[0] === k) || [0, '-'])[1];
+  // Reveal: the right answer per card plus how the whole room split, so people learn from the class without reading.
+  function revealRows(R, g, pk) {
+    const ps = R.list(), ak = PD.answerKey(pk), n = Math.max(1, ps.filter((p) => p.games[g] && p.games[g].placed).length);
+    const val = (v) => g === 'kano' ? (Array.isArray(v) ? PD.kanoClass(v) : null) : v; // Kano answers are two slider values
+    return pk.cards.map((c) => { const cnt = (k) => ps.filter((p) => p.games[g] && p.games[g].placed && val(p.games[g].placed[c.id]) === k).length;
+      return '<div class="pbox row" style="gap:1cqw;flex-wrap:nowrap;align-items:center">' + ART.cardPic(c, 120, pk.world).replace('inline-block;width:120px', 'inline-block;width:6cqw;border-radius:.6cqw') +
+        '<span style="flex:1;min-width:0"><b style="color:#fff;font-size:1.5cqw">' + c.name + '</b><span class="dist">' + OPT[g].map(([k, t]) => { const v = cnt(k), pc = Math.round(v / n * 100); return '<span class="' + (k === ak[c.id] ? 'ok' : '') + '"><i style="height:' + Math.max(4, pc) + '%"></i><small>' + t + '</small><b class="num">' + pc + '%</b></span>'; }).join('') + '</span></span>' +
+        '<span class="pkey num">' + keyLabel(g, ak[c.id]) + '</span></div>'; }).join('');
   }
+  const MNAME = { plus: '+1 ตัวเอง', guard: 'ตั้งโล่', hit: 'HIT −1', steal: 'STEAL ขโมย 1', bomb: 'BOMB −1', drain: 'DRAIN −3 เหรียญ' };
   function gameView(R, h, st) {
-    const g = st.phase, top = R.worldTop(), pk = PD.pack(top, g), n = R.list().length, gs = (p) => p.games[g] || {};
+    const g = st.phase, pk = PD.pack(R.world(), g), n = R.list().length, gs = (p) => p.games[g] || {};
     const headline = '<div class="ph">เกม ' + NO[g] + '/4 · ' + h.STEP_TH[st.kind] + '</div><h1 class="pt" style="font-size:3.4cqw">' + PD.TECH[g].title + '</h1>';
-    if (st.kind === 'scenario' || st.kind === 'task' || st.kind === 'rank') {
-      const done = st.kind === 'task' ? R.list().filter((p) => gs(p).placed).length : st.kind === 'rank' ? R.list().filter((p) => gs(p).ranking).length : 0;
-      return headline + worldStrip(R, h, pk) + cardsRow(pk, g) + '<p class="ps" style="margin-top:.6cqw">บนมือถือ แต่ละคนเล่นในโลกตามเกณฑ์อันดับ 1 ของตัวเอง กติกาเดียวกัน ต่างแค่ฉากและเนื้อหา</p>' +
-        (st.kind !== 'scenario' ? '<div style="margin-top:.6cqw"><div class="row" style="justify-content:space-between"><span class="pl">' + (st.kind === 'task' ? 'ส่งภารกิจแล้ว' : 'จัดอันดับตามเกณฑ์ตัวเองแล้ว (8 จาก 10 คะแนน)') + '</span><span class="num pl">' + done + '/' + n + '</span></div><div class="pbar" style="margin-top:.5cqw"><i style="width:' + done / Math.max(1, n) * 100 + '%"></i></div></div>' : '');
+    if (st.kind === 'scenario' || st.kind === 'task') {
+      const done = R.list().filter((p) => gs(p).placed).length, star = R.list().filter((p) => gs(p).pick).length;
+      return headline + storyStrip(R, h, pk, g) + cardsRow(pk, g) +
+        (st.kind === 'task' ? '<div class="pgrid" style="grid-template-columns:1fr 1fr;margin-top:1cqw">' + [['ส่งคำตอบแล้ว', done], ['เลือกการ์ดเด็ดแล้ว', star]].map(([t, v]) => '<div><div class="row" style="justify-content:space-between"><span class="pl">' + t + '</span><span class="num pl">' + v + '/' + n + '</span></div><div class="pbar" style="margin-top:.5cqw"><i style="width:' + v / Math.max(1, n) * 100 + '%"></i></div></div>').join('') + '</div>' : '');
     }
-    if (st.kind === 'open') return headline + '<div class="pbox" style="font-size:1.8cqw;line-height:1.45;color:#fff;margin-bottom:1cqw">' + h.esc(pk.question.replace('{role}', '[บทบาทของคุณ]')) + '</div>' + wall(R, h, g);
-    const mine = R.list().filter((p) => gs(p).world === top), ck = PD.techniqueChecks(pk, null);
-    const pct = (i) => mine.length ? Math.round(mine.filter((p) => PD.techniqueChecks(pk, gs(p).placed)[i].ok).length / mine.length * 100) : 0;
-    const rows = ck.map((x, i) => { const c = pk.cards.find((y) => y.id === x.id); return '<div class="pbox row" style="gap:1cqw;flex-wrap:nowrap">' + ART.cardPic(c, 120, top).replace('inline-block;width:120px', 'inline-block;width:7cqw;border-radius:.6cqw') + '<span style="flex:1"><b style="color:#fff;font-size:1.6cqw">' + c.name + '</b><br><span class="num" style="font-size:1.5cqw;color:var(--np2)">' + keyLabel(g, x.key) + '</span></span><span class="num" style="font-size:1.8cqw;color:var(--nbuff)">' + pct(i) + '%</span></div>'; }).join('');
-    return headline + '<div class="pgrid" style="grid-template-columns:1.25fr 1fr;align-items:start"><div class="pgrid"><div class="ps">เฉลยโลก ' + PD.WORLDS[top].name + ' · % ที่ตอบถูกในผู้เล่นโลกนี้ ' + mine.length + ' คน · โลกอื่นดูเฉลยของตัวเองบนมือถือ</div>' + rows + '</div>' +
-      '<div class="pbox"><div class="ph" style="color:var(--ngold)">อันดับสะสม</div>' + leaders(R, h, 8) + '<div class="ps" style="margin-top:.6cqw">Criteria Alignment 8 + Technique Mastery 2 ต่อเกม</div></div></div>';
+    if (st.kind === 'market') {
+      const feed = (R.s.mlog || []).slice(-9).reverse().map((x) => { const a = R.player(x.by), b = x.to && R.player(x.to); if (!a) return ''; return '<div class="mrow m-' + x.item + (x.res === 'blocked' ? ' blk' : '') + '"><b>' + h.esc(a.nick) + '</b><span>' + MNAME[x.item] + '</span>' + (b ? '<b>' + h.esc(b.nick) + '</b>' : '') + (x.res === 'blocked' ? '<em>โล่กันได้!</em>' : '') + '</div>'; }).join('');
+      return headline + '<div class="pgrid" style="grid-template-columns:1.2fr 1fr;align-items:start"><div class="pbox"><div class="ph" style="color:#c4b5fd">BLACK MARKET · เหรียญ = คะแนนรอบนี้</div><div class="mopts">' +
+        Object.entries(PD.MARKET).map(([k, m]) => '<div class="mopt ' + k + '"><b>' + m.name + '</b><span>' + m.desc + '</span><span class="num">' + m.price + ' เหรียญ</span></div>').join('') + '</div><div class="mfeed">' + (feed || '<div class="ps">รอคนแรกกดซื้อ</div>') + '</div></div>' +
+        '<div class="pbox"><div class="ph" style="color:var(--ngold)">อันดับสด</div>' + leaders(R, h, 10) + '</div></div>';
+    }
+    return headline + '<div class="pgrid" style="grid-template-columns:1.6fr 1fr;align-items:start"><div class="pgrid">' + revealRows(R, g, pk) + '</div>' +
+      '<div class="pbox"><div class="ph" style="color:var(--ngold)">อันดับสะสม</div>' + leaders(R, h, 8) + '<div class="ps" style="margin-top:.6cqw">ต่อเกม: เทคนิค 2 + การ์ดเด็ด 8 · ต่อไปตลาดมืด</div></div></div>';
   }
   function shopCol(R, sh, label, ink) {
     return '<div class="pbox"><div class="ph" style="color:' + ink + '">' + label + '</div>' + Object.entries(PD.ITEMS).filter(([, v]) => v.shop === sh).map(([k, it]) => '<div class="row" style="margin-top:.8cqw;flex-wrap:nowrap;gap:1cqw;align-items:flex-start">' + pic(k, 5) + '<div style="flex:1;min-width:0"><div class="row" style="justify-content:space-between;font-size:1.4cqw"><b style="color:#fff">' + it.name + '</b><span class="num">' + R.s.stock[k] + '/' + it.stock + '</span></div><div class="ps">' + it.price + ' Gold · ' + PD.ITEM_TYPE_TH[it.type] + ' · ' + it.desc + '</div><div class="pbar" style="margin-top:.3cqw"><i style="width:' + R.s.stock[k] / Math.max(1, it.stock) * 100 + '%;background:' + ink + '"></i></div></div></div>').join('') + '</div>';
@@ -72,8 +83,10 @@
     if (sl.deck && (sl.on || st.kind === 'conclusion')) return '<div class="proj"><div class="stage slide"><div id="slidebox" data-key="' + h.esc(sl.deck) + ':' + sl.idx + '"></div><button class="fsb" data-act="fullscreen">เต็มจอ (F)</button></div></div>';
     let inner = '', cls = '';
     if (['join', 'profile', 'criteria'].includes(st.kind)) { inner = lobby(R, h, st); cls = ' lobbybg'; }
-    else if (PD.GAME_IDS.includes(st.phase)) inner = gameView(R, h, st);
-    else if (st.kind === 'wall') inner = '<div class="ph">Open Response Wall + Score Reveal</div><h1 class="pt" style="font-size:3.4cqw">ความคิดของทั้งห้อง</h1><div class="pgrid" style="grid-template-columns:1.6fr 1fr;align-items:start"><div>' + wall(R, h, null) + '</div><div class="pbox"><div class="ph" style="color:var(--ngold)">คะแนนเรียนรู้</div>' + leaders(R, h, 10) + '</div></div>';
+    else if (st.kind === 'talk') { // slides are off or not set up for this talk step: a calm holding screen
+      const slot = (PD.TALK_SLOTS.find((x) => x[0] === st.slot) || [0, ''])[1];
+      inner = '<div class="ph">ช่วงอธิบาย · ' + slot + '</div><h1 class="pt" style="font-size:5cqw">' + (PD.TECH[st.slot] ? PD.TECH[st.slot].title : st.slot === 'criteria' ? 'เกณฑ์การจัดลำดับ' : 'แจก 100 Gold · ร้านค้า') + '</h1><p class="pl">ครูกำลังอธิบาย · มือถือรอก่อน</p>'; cls = ' lobbybg';
+    } else if (PD.GAME_IDS.includes(st.phase)) inner = gameView(R, h, st);
     else if (st.kind === 'top10') {
       cls = ' lobbybg';
       inner = '<p class="derbyt">YOUR PRIORITY. YOUR STRATEGY.<br><span>NOW THE DERBY BEGINS.</span></p><div class="pgrid t10" style="grid-template-columns:repeat(5,minmax(0,1fr))">' +

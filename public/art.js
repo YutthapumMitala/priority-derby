@@ -12,12 +12,16 @@
     banana_peel: ['เปลือกกล้วย', '#fff4cf'], dark_snare: ['ตาข่ายกับดักสีมืด', '#ece6fc'], disrupt_signal: ['เสาสัญญาณถูกรบกวน', '#fbe3e2'],
     nitro: ['เกือกม้าทองลุกเป็นไฟ', '#fff1c7'], fortress: ['โล่คริสตัล', '#d8f3f8'], grandstand: ['โทรโข่งบัญชาอัฒจันทร์', '#fde3ee'], shuffle: ['ลูกเต๋ากับลูกศรสลับที่', '#ece6fc'],
     accel_core: ['แกนพลังเร่ง', '#fff1c7'], stamina_over: ['ขวดพลังงานทอง', '#e1f5e9'], second_wind: ['สายลมหวนพลัง', '#dff3f6'], guardian_sig: ['สัญญาณโล่คุ้มครอง', '#e1f5e9'], acceleration: ['สายฟ้าเร่งความเร็ว', '#fff4cf'], skill_recovery: ['หัวใจฟื้นพลัง', '#dff3f6'],
+    start_dash: ['สายฟ้าออกตัว', '#fff4cf'], tap_power: ['ดาวพลังกด', '#fde3ee'], iron_will: ['โล่ใจเหล็ก', '#e3edfd'], final_kick: ['นาฬิกาโค้งสุดท้าย', '#fdebdc'],
+    sharp_aim: ['แผนที่เล็งเป้า', '#e6f4e9'], big_power: ['โทรโข่งพลัง', '#fde3ee'], extra_free: ['ตั๋วสกิลฟรี', '#fff4cf'],
     default: ['การ์ดทั่วไป', '#eef2f3']
   };
+  // New passive items reuse existing card art until they get their own drawings.
+  const FILE = { start_dash: 'ic_bolt', tap_power: 'ic_star', iron_will: 'ic_shield', final_kick: 'ic_clock', sharp_aim: 'ic_map', big_power: 'ic_megaphone', extra_free: 'ic_ticket' };
   const pic = (id) => PICS[id] || PICS.default;
   const tint = (id) => pic(id)[1];
   // image tag with a fixed 4:3 size so the layout never jumps while the file loads.
-  const img = (id, w, extra) => '<img src="/art/' + (PICS[id] ? id : 'default') + '.svg" width="' + w + '" height="' + Math.round(w * 0.75) + '" alt="' + pic(id)[0] + '" draggable="false" style="display:block;flex:none' + (extra || '') + '">';
+  const img = (id, w, extra) => '<img src="/art/' + (FILE[id] || (PICS[id] ? id : 'default')) + '.svg" width="' + w + '" height="' + Math.round(w * 0.75) + '" alt="' + pic(id)[0] + '" draggable="false" style="display:block;flex:none' + (extra || '') + '">';
   const frame = (id, w) => '<span class="artf" style="background:' + tint(id) + '">' + img(id, w, ';width:100%;height:auto') + '</span>';
 
   const P = (d) => '<path d="' + d + '"/>';
@@ -81,7 +85,7 @@
     ticket: P('M3 7a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v3a2 2 0 0 0 0 4v3a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-3a2 2 0 0 0 0-4Z M13 5v14'),
     megaphone: P('M3 11v2a1 1 0 0 0 1 1h3l8 5V5L7 10H4a1 1 0 0 0-1 1Z M19 9a3 3 0 0 1 0 6')
   });
-  // One tint per world so a player's four games share one look; projector uses the global world.
+  // One tint per story set so the four games share one look.
   const WORLD_TINT = { bv: '#fde3ee', un: '#dff3f6', ce: '#fff4cf', tr: '#e3edfd', dp: '#ece6fc', tu: '#fdebdc' };
   // Requirement card picture: the illustrated art for the card's kind (art/ic_<icon>.svg) on the world tint. 'full' fills its box.
   const cardPic = (c, w, world) => { const full = w === 'full', px = full ? 160 : w;
