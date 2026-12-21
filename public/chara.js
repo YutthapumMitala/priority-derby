@@ -19,7 +19,8 @@
   const NECK_TH = ['ริบบิ้น', 'เนกไท', 'ไม่มี'], GLOVE_TH = ['ไม่ใส่', 'ใส่ถุงมือ'], SHOE_TH = ['ขาว', 'ดำ', 'น้ำตาล'];
   // Default outfit: the original academy uniform, so an avatar saved before Part H still draws complete.
   const DEF = { up: 0, low: 0, neck: 0, glv: 0, shoe: 0, jc: 0, sc: 2, lc: 0, tc: 3 };
-  const VB = { portrait: '90 40 220 220', main: '40 0 320 560', full: '40 0 320 980' };
+  // close-ups for the outfit picker thumbnails (one per garment area)
+  const VB = { portrait: '90 40 220 220', main: '40 0 320 560', full: '40 0 320 980', head: '100 20 200 200', neck: '130 220 140 140', torso: '90 260 220 260', hands: '80 440 240 160', legs: '90 450 220 300', feet: '120 860 160 110' };
 
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const mix = (a, b, f) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * f).toString(16).padStart(2, '0')).join('');

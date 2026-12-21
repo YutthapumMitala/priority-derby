@@ -24,28 +24,27 @@
     const s = [['ผู้เล่น', Math.min(n, PD.CFG.maxPlayers) + '/' + PD.CFG.maxPlayers], ['คนจริง', ps.filter((p) => !p.bot).length]];
     if (g) {
       const gs = (p) => p.games[g] || {};
-      s.push(['ส่งภารกิจ', ps.filter((p) => gs(p).placed).length + '/' + n], ['ส่งอันดับ', ps.filter((p) => gs(p).ranking).length + '/' + n], ['คำตอบ', ps.filter((p) => gs(p).answer).length + '/' + n]);
+      s.push(['ส่งคำตอบ', ps.filter((p) => gs(p).placed).length + '/' + n], ['การ์ดเด็ด', ps.filter((p) => gs(p).pick).length + '/' + n], ['ซื้อในตลาดมืด', (R.s.mlog || []).length]);
     } else if (R.s.top10) {
       s.push(['Racer', ps.filter((p) => p.status === 'racer').length], ['Non-Racer', ps.filter((p) => p.status === 'nonracer').length], ['Gold รวมที่เหลือ', ps.reduce((a, p) => a + p.gold, 0)]);
     } else s.push(['เลือกเกณฑ์', ps.filter((p) => p.crit).length + '/' + n], ['แต่งตัวแล้ว', ps.filter((p) => p.avatar).length + '/' + n]);
     return '<div class="grid3" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">' + s.map(([k, v]) => '<div class="stat"><b>' + v + '</b><span>' + k + '</span></div>').join('') + '</div>';
   }
-  // Response Wall moderation: highlight, hide, filter, anonymous mode, pause. Nothing here scores or ranks an answer.
-  function wallPanel() {
-    const h = H(), R = h.room, w = R.s.wall, all = R.wallList({ all: true }), list = all.filter((x) => (!w.fg || x.game === w.fg) && (!w.fw || x.world === w.fw));
-    const pages = Math.max(1, Math.ceil(R.wallList().length / 6)), pg = R.wallPage(pages) % pages;
-    return '<h3 style="font-size:15px;margin-top:12px">Response Wall (' + all.length + ' คำตอบ)</h3><div data-hold class="row" style="gap:6px">' +
-      '<select class="t" style="width:auto;padding:6px" data-change="wallFw" id="wallFw" aria-label="กรองตามเกณฑ์"><option value="">ทุกโลก</option>' + PD.CRIT.map((c) => '<option value="' + c + '"' + (w.fw === c ? ' selected' : '') + '>' + PD.WORLDS[c].name + '</option>').join('') + '</select>' +
-      '<select class="t" style="width:auto;padding:6px" data-change="wallFg" id="wallFg" aria-label="กรองตามสถานการณ์"><option value="">ทุกเกม</option>' + PD.GAME_IDS.map((g) => '<option value="' + g + '"' + (w.fg === g ? ' selected' : '') + '>' + PD.TECH[g].title.split(' · ')[0] + '</option>').join('') + '</select>' +
-      '<button class="' + (w.anon ? 'dark' : '') + '" aria-pressed="' + w.anon + '" data-act="wall" data-arg="anon">ไม่แสดงชื่อ</button><button class="' + (w.paused ? 'dark' : '') + '" aria-pressed="' + w.paused + '" data-act="wall" data-arg="pause">' + (w.paused ? 'หมุนต่อ' : 'หยุดหมุน') + '</button>' +
-      '<button data-act="wallPage" data-arg="' + Math.max(0, pg - 1) + '" aria-label="หน้าก่อน">ก่อน</button><span class="num">หน้า ' + (pg + 1) + '/' + pages + '</span><button data-act="wallPage" data-arg="' + ((pg + 1) % pages) + '" aria-label="หน้าถัดไป">ถัดไป</button></div>' +
-      '<div class="scroll" style="max-height:320px">' + list.map((x) => { const p = R.player(x.id); return '<div class="ans"' + (x.hidden ? ' style="opacity:.5"' : '') + '><p><b>' + h.esc(p.nick) + '</b> <span class="muted">· ' + h.esc(p.role) + ' · ' + PD.WORLDS[x.world].name + ' · ' + PD.TECH[x.game].title.split(' · ')[0] + '</span><br>' + h.esc(x.text) + '</p>' +
-        '<span style="display:flex;flex-direction:column;gap:4px"><button class="' + (x.hi ? 'dark' : '') + '" aria-pressed="' + x.hi + '" data-act="wall" data-arg="hi:' + x.key + '">' + (x.hi ? 'ไฮไลต์อยู่' : 'ไฮไลต์') + '</button><button style="color:var(--debuff)" aria-pressed="' + x.hidden + '" data-act="wall" data-arg="hide:' + x.key + '">' + (x.hidden ? 'แสดงกลับ' : 'ซ่อน') + '</button></span></div>'; }).join('') + '</div>';
+  // What the projector shows right now, and each player path (Top 10 racer, supporter) rendered from the real state.
+  function previews() {
+    const h = H(), R = h.room, ps = R.s.top10 ? R.ranked() : R.list();
+    const paths = (R.s.top10 ? [['เส้นทาง Top 10', R.player(R.s.top10[0])], ['เส้นทางผู้ช่วยข้างสนาม', ps.find((p) => p.status === 'nonracer')]] : [['ผู้เล่น', ps.find((p) => !p.bot) || ps[0]], ['ผู้เล่นอีกคน', ps.filter((p) => !p.bot)[1] || ps[1]]]).filter((x) => x[1]);
+    const asPlayer = (p, key) => { const me = h.me, ui = h.ui; h.pv = h.pv || {}; h.me = p.id; h.ui = h.pv[key] || (h.pv[key] = h.UI0()); try { return V.player(); } finally { h.me = me; h.ui = ui; } };
+    return '<section><h2>จอจำลอง</h2><div class="pv"><div class="pvproj" inert>' + V.projector() + '</div>' +
+      (paths.length ? '<div class="pvrow">' + paths.map(([t, p], i) => '<div class="pvp"><b>' + t + ' · ' + h.esc(p.nick) + '</b><div class="pvphone" inert>' + asPlayer(p, 'k' + i) + '</div></div>').join('') + '</div>' : '<p class="muted" style="margin:0">ยังไม่มีผู้เล่น</p>') + '</div></section>';
   }
   function context() {
     const h = H(), R = h.room, st = R.step();
     let out = '';
-    if (PD.GAME_IDS.includes(st.phase) || st.kind === 'wall' || st.kind === 'top10') out += wallPanel();
+    if (st.kind === 'talk') { const m = R.s.talk[st.slot], sl = R.s.slide || {};
+      out += '<div class="toast info" style="margin-top:12px">ช่วงอธิบาย ' + (PD.TALK_SLOTS.find((x) => x[0] === st.slot) || [0, ''])[1] + ' · ไม่จับเวลา ทุกคนรอจนกด "ไปต่อ"</div>' +
+        (m ? '<div class="row"><button data-act="slideGo" data-arg="' + Math.max(m.from, sl.idx - 1) + '"' + (sl.idx > m.from ? '' : ' disabled') + '>หน้าก่อน</button><span class="num">หน้า ' + (sl.idx + 1) + ' (ช่วงนี้ ' + (m.from + 1) + '-' + (m.to + 1) + ')</span><button class="dark" data-act="slideGo" data-arg="' + Math.min(m.to, sl.idx + 1) + '"' + (sl.idx < m.to ? '' : ' disabled') + '>หน้าถัดไป</button></div>' : '<p class="muted" style="font-size:13px">ยังไม่ได้กำหนดหน้าสไลด์ของช่วงนี้ (ส่วน SLIDE PRESENTATION ด้านล่าง)</p>') +
+        '<button class="primary" style="margin-top:8px" data-act="next">จบอธิบาย ไปต่อ</button>'; }
     if (R.s.top10 && st.kind === 'top10') out += '<h3 style="font-size:15px;margin-top:12px">Top 10 (ล็อกแล้ว)</h3>' + R.s.top10.map((id, i) => { const p = R.player(id); return '<div class="row" style="justify-content:space-between;font-size:14px;padding:3px 0"><span><b class="num">' + (i + 1) + '</b> ' + h.esc(p.nick) + ' <span class="muted">' + h.esc(p.role) + '</span></span><span class="num">' + R.total(p) + '</span></div>'; }).join('');
     if (st.phase === 'shop') out += '<h3 style="font-size:15px;margin-top:12px">สต็อกสด</h3><table class="tbl"><tr><th>ร้าน</th><th>สินค้า</th><th class="r">เหลือ</th><th class="r">ขายแล้ว</th></tr>' + Object.entries(PD.ITEMS).map(([k, it]) => '<tr><td>' + (it.shop === 'racer' ? 'Racer' : 'Non-Racer') + '</td><td>' + it.name + '</td><td class="r num">' + R.s.stock[k] + '</td><td class="r num">' + (it.stock - R.s.stock[k]) + '</td></tr>').join('') + '</table>';
     if (st.phase === 'auction') {
@@ -63,32 +62,27 @@
   }
   function table() {
     const h = H(), R = h.room, ps = R.s.top10 ? R.ranked() : R.list(), canKick = !R.s.top10;
-    return '<section style="grid-column:1/-1"><div class="row" style="justify-content:space-between"><h2>ผู้เล่น · บทบาท · เกณฑ์ · คะแนน</h2><span class="muted" style="font-size:13px">บทบาทเป็นข้อความอิสระ ไม่ถูกใช้ให้คะแนน · T Technique Mastery (เต็ม 8) · C Criteria Alignment (เต็ม 32)</span></div>' +
-      '<div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th>#</th><th>ชื่อเล่น</th><th>บทบาท</th><th>เกณฑ์ ×3 ×2 ×1</th>' + PD.GAME_IDS.map((g) => '<th class="r">' + g.toUpperCase() + '</th>').join('') + '<th class="r">T</th><th class="r">C</th><th class="r">รวม</th><th>สถานะ</th><th class="r">Gold</th><th></th></tr></thead><tbody>' +
+    return '<section style="grid-column:1/-1"><div class="row" style="justify-content:space-between"><h2>ผู้เล่น · บทบาท · เกณฑ์ · คะแนน</h2><span class="muted" style="font-size:13px">บทบาทเป็นข้อความอิสระ ไม่ถูกใช้ให้คะแนน · T เทคนิค (เต็ม 8) · C การ์ดเด็ด (เต็ม 32) · M ตลาดมืด</span></div>' +
+      '<div class="scroll" style="max-height:420px"><table class="tbl"><thead><tr><th>#</th><th>ชื่อเล่น</th><th>บทบาท</th><th>เกณฑ์ ×3 ×2 ×1</th>' + PD.GAME_IDS.map((g) => '<th class="r">' + g.toUpperCase() + '</th>').join('') + '<th class="r">T</th><th class="r">C</th><th class="r">M</th><th class="r">รวม</th><th>สถานะ</th><th class="r">Gold</th><th></th></tr></thead><tbody>' +
       ps.map((p, i) => { const T = PD.GAME_IDS.reduce((s, g) => s + (p.games[g] ? p.games[g].tech : 0), 0), C = R.critSum(p);
         return '<tr><td class="num">' + (i + 1) + '</td><td><b>' + h.esc(p.nick) + '</b>' + (p.bot ? ' <span class="muted">(บอท)</span>' : '') + '</td><td>' + h.esc(p.role) + '</td><td>' + (p.crit ? p.crit.map((c) => PD.CRIT_TH[c]).join(' · ') : '-') + '</td>' +
           PD.GAME_IDS.map((g) => '<td class="r num">' + (p.games[g] && R.s.games[g].scored ? Math.round((p.games[g].tech + p.games[g].crit) * 10) / 10 : '') + '</td>').join('') +
           '<td class="r num">' + T + '</td><td class="r num">' + Math.round(C * 10) / 10 + '</td><td class="r num"><b>' + R.total(p) + '</b></td><td>' + (p.status === 'racer' ? 'Racer' : p.status ? 'Non-Racer' : '') + (p.ults.length ? ' · ' + p.ults.map((u) => PD.ULTS[u].name).join(', ') : '') + '</td><td class="r num">' + (p.status ? p.gold : '') + '</td>' +
           '<td style="white-space:nowrap"><button class="mini" style="width:auto;min-height:32px" data-act="rename" data-arg="' + p.id + '">แก้ชื่อ</button>' + (canKick ? ' <button class="mini" style="width:auto;min-height:32px;color:var(--debuff)" data-act="kick" data-arg="' + p.id + '">ลบ</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
   }
+  // One story set for the whole room, chosen before the first game (the projector shows it).
   function world() {
-    const h = H(), R = h.room, gl = R.s.global || PD.globalTheme(R.list()), max = Math.max(1, ...Object.values(gl.sum)), pick = R.worldTop();
-    const field = (c, f, v, label) => '<input class="t" style="padding:8px" id="th-' + f + '-' + c + '" data-change="thText" data-arg="' + c + ':' + f + '" value="' + h.esc(v) + '" maxlength="90" aria-label="' + label + ' ' + PD.CRIT_TH[c] + '" placeholder="' + label + '">';
-    return '<section data-hold><h2>โลกของห้อง (Global Theme)</h2><p class="muted" style="margin:0 0 6px;font-size:13px">มือถือแต่ละคนใช้โลกตามเกณฑ์อันดับ 1 ของตัวเอง จอ Projector ใช้โลกที่น้ำหนักรวมสูงสุด (อันดับ 1 = 3, 2 = 2, 3 = 1)</p>' +
-      PD.CRIT.map((c) => '<div class="row" style="font-size:13px"><span style="width:120px">' + window.PDART.crit(c, 14) + ' ' + PD.CRIT_TH[c] + '</span><span class="track" style="flex:1"><i style="width:' + gl.sum[c] / max * 100 + '%;background:' + (c === pick ? 'var(--gold)' : 'var(--p1)') + '"></i></span><span class="num" style="width:36px;text-align:right">' + gl.sum[c] + '</span></div>').join('') +
-      (gl.tie.length && !R.s.themeOverride ? '<div class="toast bad" style="margin-top:6px">คะแนนเสมอกัน: ' + gl.tie.map((c) => PD.CRIT_TH[c]).join(', ') + ' เลือกโลกของห้องด้านล่าง</div>' : '') +
-      '<label class="f" style="margin-top:8px;font-weight:600">เลือกโลกของห้องเอง<select class="t" id="themeOv" data-change="themeOv"><option value="">ใช้ผลคำนวณ (' + PD.WORLDS[gl.top].name + ')</option>' + PD.CRIT.map((c) => '<option value="' + c + '"' + (R.s.themeOverride === c ? ' selected' : '') + '>' + PD.WORLDS[c].name + '</option>').join('') + '</select></label>' +
-      '<details style="margin-top:10px"' + (h.ui.cfgOpen === 'theme' ? ' open' : '') + ' data-open="theme"><summary style="font-weight:700;cursor:pointer;min-height:32px">แก้ชื่อโลก ฉาก ข้อจำกัด และเหตุการณ์</summary>' +
-      PD.CRIT.map((c) => { const t = h.worldOf(c); return '<div style="border-top:1px solid #e4eef1;padding:8px 0;display:flex;flex-direction:column;gap:4px' + (c === pick ? ';background:#fff8e0' : '') + '"><b style="font-size:13px">' + PD.CRIT_TH[c] + '</b>' +
-        field(c, 'name', t.name, 'ชื่อโลก') + field(c, 'constraint', t.constraint, 'ข้อจำกัด (เมื่อเป็นอันดับ 2)') + field(c, 'event', t.event, 'เหตุการณ์ (เมื่อเป็นอันดับ 3)') +
-        '<select class="t" style="padding:8px" id="th-s-' + c + '" data-change="thScene" data-arg="' + c + '" aria-label="ภาพประกอบ">' + [['shop', 'ร้านค้า'], ['campus', 'มหาวิทยาลัย'], ['trip', 'กระเป๋าเดินทาง'], ['shield', 'โล่'], ['festival', 'เทศกาล'], ['clock', 'นาฬิกา']].map(([s2, n]) => '<option value="' + s2 + '"' + (t.scene === s2 ? ' selected' : '') + '>ภาพ: ' + n + '</option>').join('') + '</select></div>'; }).join('') + '</details></section>';
+    const R = H().room, locked = R.s.step >= R.phaseIndex('moscow');
+    return '<section data-hold><h2>ชุดโจทย์ของห้อง</h2><p class="muted" style="margin:0 0 6px;font-size:13px">ทุกคนเล่นเรื่องเดียวกัน 4 เกม จอ Projector แสดงโจทย์และการ์ดเต็ม ๆ</p>' +
+      '<div style="display:flex;flex-direction:column;gap:4px">' + PD.CRIT.map((c) => '<button class="' + (R.world() === c ? 'dark' : '') + '" aria-pressed="' + (R.world() === c) + '" data-act="setSet" data-arg="' + c + '"' + (locked ? ' disabled' : '') + ' style="text-align:left">' + PD.WORLDS[c].name + '</button>').join('') + '</div>' +
+      (locked ? '<p class="muted" style="font-size:12px;margin:6px 0 0">เกมเริ่มแล้ว เปลี่ยนชุดไม่ได้</p>' : '') + '</section>';
   }
   function settings() {
     const h = H(), R = h.room, c = R.s.ultCfg, shopOpened = R.s.step > R.phaseIndex('shop');
     const f = (k, f2, label) => '<label class="f" style="font-weight:600;font-size:13px">' + label + '<input class="t" style="padding:8px" type="number" min="1" max="30" id="u-' + k + '-' + f2 + '" data-change="ult" data-arg="' + k + ':' + f2 + '" value="' + c[k][f2] + '"></label>';
     const items = '<details' + (h.ui.cfgOpen === 'items' ? ' open' : '') + ' data-open="items" style="margin-top:10px"><summary style="font-weight:700;cursor:pointer;min-height:32px">ราคาและสต็อกไอเทม' + (shopOpened ? ' (ร้านเปิดแล้ว แก้ไม่ได้)' : '') + '</summary><table class="tbl"><tr><th>ไอเทม</th><th class="r">ราคา</th><th class="r">สต็อก</th><th class="r">ต่อคน</th></tr>' +
       Object.entries(PD.ITEMS).map(([k, it]) => '<tr><td>' + it.name + '<br><span class="muted" style="font-size:11px">' + it.shop + '</span></td>' + ['price', 'stock', 'max'].map((fl) => '<td class="r"><input class="t" style="padding:4px 6px;width:64px;text-align:right" type="number" id="it-' + k + '-' + fl + '" data-change="itemCfg" data-arg="' + k + ':' + fl + '" value="' + it[fl] + '"' + (shopOpened ? ' disabled' : '') + ' aria-label="' + it.name + ' ' + fl + '"></td>').join('') + '</tr>').join('') + '</table></details>';
-    const key = h.ui.packKey || 'bv.moscow', pk = PD.pack(...key.split('.')), started = R.s.step >= R.phaseIndex(pk.game);
+    const key = h.ui.packKey || R.world() + '.moscow', pk = PD.pack(...key.split('.')), started = R.s.step >= R.phaseIndex(pk.game);
     const games = '<details' + (h.ui.cfgOpen === 'games' ? ' open' : '') + ' data-open="games" style="margin-top:10px"><summary style="font-weight:700;cursor:pointer;min-height:32px">ชุดสถานการณ์ 24 ชุด (JSON)</summary><p class="muted" style="font-size:12px;margin:4px 0">fit 0-3 ต่อเกณฑ์ bv un ce tr dp tu · Kano iv = คำตอบตอนมี/ไม่มี · EVC tags 0-2 · WSJF v u size 1-3 · ระบบตรวจหลักวิชาก่อนบันทึก แก้ได้ก่อนเกมนั้นเริ่ม</p>' +
       '<select class="t" style="padding:8px" id="packKey" data-change="packKey" aria-label="เลือกชุดสถานการณ์">' + PD.packKeys().map((k) => { const [w, g] = k.split('.'); return '<option value="' + k + '"' + (k === key ? ' selected' : '') + '>' + PD.WORLDS[w].name + ' · ' + PD.TECH[g].title.split(' · ')[0] + '</option>'; }).join('') + '</select>' +
       '<textarea class="t" id="pcfg" style="min-height:220px;font-family:ui-monospace,monospace;font-size:12px;margin-top:6px"' + (started ? ' disabled' : '') + '>' + h.esc(JSON.stringify((({ world, game, ...rest }) => rest)(pk), null, 1)) + '</textarea>' +
@@ -117,6 +111,8 @@
       '<div class="row" style="margin-top:8px"><select class="t" style="width:auto;padding:8px" id="deckSel" data-change="deckSel" aria-label="เลือกชุดสไลด์">' + (decks.length ? decks.map((d) => '<option value="' + d.id + '"' + (deck && d.id === deck.id ? ' selected' : '') + '>' + h.esc(d.name) + ' (' + d.slides.length + ')</option>').join('') : '<option>ยังไม่มีชุดสไลด์</option>') + '</select>' +
       '<button data-act="deckNew">ชุดใหม่</button>' + (deck ? '<button data-act="deckRename">เปลี่ยนชื่อชุด</button><button style="color:var(--debuff)" data-act="deckDel">ลบชุด</button>' : '') +
       (deck ? '<label class="upl">เพิ่มไฟล์ PDF, PNG, JPG, WebP<input type="file" id="slideFile" data-change="slideFiles" accept=".pdf,.png,.jpg,.jpeg,.webp,.pptx" multiple></label>' : '') + '<a class="lnk" href="/projector" target="pdproj">เปิดหน้า Projector</a></div>' +
+      (deck ? '<details open data-hold style="margin-top:8px"><summary style="font-weight:700;cursor:pointer;min-height:32px">หน้าสไลด์ของแต่ละช่วงอธิบาย (ชุด ' + h.esc(deck.name) + ')</summary><p class="muted" style="font-size:12.5px;margin:2px 0 6px">ใส่หน้าเริ่ม-จบ ช่วงนั้นจะขึ้นจอเอง Host เลื่อนหน้าแล้วกด "ไปต่อ" เมื่ออธิบายจบ เว้นว่าง = ไม่มีสไลด์</p><div class="talkbox">' +
+        PD.TALK_SLOTS.map(([k, t]) => { const m = R.s.talk[k], on = m && m.deck === deck.id; return '<label>' + t + '<span class="row"><input class="t num" type="number" min="1" max="' + Math.max(1, deck.slides.length) + '" id="tk-' + k + '-f" data-change="talkPg" data-arg="' + k + ':f" value="' + (on ? m.from + 1 : '') + '" aria-label="' + t + ' หน้าเริ่ม">ถึง<input class="t num" type="number" min="1" max="' + Math.max(1, deck.slides.length) + '" id="tk-' + k + '-t" data-change="talkPg" data-arg="' + k + ':t" value="' + (on ? m.to + 1 : '') + '" aria-label="' + t + ' หน้าจบ"></span></label>'; }).join('') + '</div></details>' : '') +
       (deck ? '<div class="row" style="margin-top:8px"><button data-act="slideGo" data-arg="' + Math.max(0, cur - 1) + '"' + (live ? '' : ' disabled') + '>ก่อนหน้า</button><button class="dark" data-act="slideGo" data-arg="' + (cur < 0 ? 0 : Math.min(deck.slides.length - 1, cur + 1)) + '">' + (cur < 0 ? 'เริ่มที่หน้า 1' : 'ถัดไป') + '</button>' +
         '<button class="' + (live && sl.on ? 'dark' : '') + '" aria-pressed="' + !!(live && sl.on) + '" data-act="slideOn">' + (live && sl.on ? 'กำลังแสดงบนจอ' : 'แสดงบนจอ Projector') + '</button><button class="' + (u.presenter ? 'dark' : '') + '" data-act="presenter">Presenter Mode</button>' +
         '<span class="muted" style="font-size:13px">ช่วงสรุปแสดงชุดนี้อัตโนมัติ · บนจอ Projector กด F หรือปุ่มเต็มจอ</span></div>' +
@@ -155,7 +151,7 @@
     if (!h.online) return '<div class="phone"><div class="pbody"><div class="toast info">กำลังเชื่อมต่อเซิร์ฟเวอร์…</div>' + (h.ui.msg ? '<div class="toast ' + h.ui.msg.tone + '">' + h.esc(h.ui.msg.text) + '</div>' : '') + '</div></div>';
     return '<div class="host"><div style="display:flex;flex-direction:column;gap:14px">' + timeline() + demo() + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:14px"><section><div class="row" style="justify-content:space-between"><h2 style="margin:0">' + (g ? g.title + ' · ' : '') + h.STEP_TH[st.kind] + '</h2><span class="num" style="font-size:22px">' + (R.s.paused ? 'หยุดอยู่ · ' : '') + 'เหลือ <span data-live="timer"></span></span></div>' +
-      (h.ui.msg ? '<div class="toast ' + h.ui.msg.tone + '">' + h.esc(h.ui.msg.text) + '</div>' : '') + stats() + context() + '</section></div>' +
+      (h.ui.msg ? '<div class="toast ' + h.ui.msg.tone + '">' + h.esc(h.ui.msg.text) + '</div>' : '') + stats() + context() + '</section>' + previews() + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:14px">' + world() + settings() + '</div>' + table() + slidesPanel() + galleryPanel() + '</div>';
   };
 
@@ -181,6 +177,9 @@
     };
     const slideSet = (o) => { const d = deckNow(), sl = h.room.s.slide || {}; return call('slide', [Object.assign({ deck: d && d.id, idx: sl.deck === (d && d.id) ? sl.idx : 0, on: sl.deck === (d && d.id) && sl.on }, o)]); };
     a.slideGo = (i) => slideSet({ idx: +i });
+    // from/to typed as 1-based pages; an empty pair clears the step
+    a.talkPg = (v, el) => { const [k] = el.dataset.arg.split(':'), d = deckNow(), f = +document.getElementById('tk-' + k + '-f').value, t = +document.getElementById('tk-' + k + '-t').value || f;
+      if (!d) return; if (!f) return call('talk', [k, null], 'ล้างสไลด์ช่วงนี้แล้ว'); call('talk', [k, { deck: d.id, from: f - 1, to: Math.max(f, t) - 1 }], 'บันทึกหน้าสไลด์แล้ว'); };
     a.slideOn = () => { const sl = h.room.s.slide || {}, d = deckNow(); slideSet({ on: !(sl.on && sl.deck === (d && d.id)) }); };
     a.presenter = () => { h.ui.presenter = !h.ui.presenter; h.render(true); };
     const slideEdit = async (id, f) => { const d = deckNow(), x = d && d.slides.find((y) => y.id === id); if (x) { f(x, d); await saveDeck(d); } };
@@ -202,16 +201,10 @@
     a.speed = (k) => call('speed', [+k]);
     a.next = () => call('next', []);
     a.jumpTo = (ph) => { if (ph) call('jump', [ph], 'ข้ามไป ' + PD.PHASES.find((x) => x[0] === ph)[1]); };
-    a.wall = (arg) => { const i = arg.indexOf(':'); call('wall', i < 0 ? [arg] : [arg.slice(0, i), arg.slice(i + 1)]); };
-    a.wallPage = (n) => call('wall', ['page', +n]);
-    a.wallFw = (v) => call('wall', ['fw', v || null]);
-    a.wallFg = (v) => call('wall', ['fg', v || null]);
     a.shopSec = (v) => call('shopSec', [parseInt(v, 10) || 0], 'บันทึกเวลาร้านแล้ว');
     a.packKey = (v) => { h.ui.packKey = v; h.render(true); };
     a.resetPack = (k) => call('pack', [k, PD.defaultPack(k)], 'คืนค่าเริ่มต้นแล้ว');
-    a.themeOv = (v) => call('themeOverride', [v || null], 'เปลี่ยนโลกของห้องแล้ว');
-    a.thScene = (v, el) => call('themeEdit', [el.dataset.arg, 'scene', v]);
-    a.thText = (v, el) => { const [c, f] = el.dataset.arg.split(':'); call('themeEdit', [c, f, v], 'บันทึกแล้ว'); };
+    a.setSet = (v) => call('set', [v], 'เปลี่ยนชุดโจทย์แล้ว');
     a.ult = (v, el) => { const [k, f] = el.dataset.arg.split(':'); call('ult', [k, f, parseInt(v, 10) || 1], 'บันทึกแล้ว'); };
     a.itemCfg = (v, el) => { const [k, f] = el.dataset.arg.split(':'), it = PD.ITEMS[k], next = { price: it.price, stock: it.stock, max: it.max }; next[f] = parseInt(v, 10); call('item', [k, next], 'บันทึก ' + it.name + ' แล้ว'); };
     a.savePack = (k) => { let pk; try { pk = JSON.parse(document.getElementById('pcfg').value); } catch (e) { return h.flash('JSON ไม่ถูกต้อง: ' + e.message, 'bad'); } call('pack', [k, pk], 'บันทึกชุดสถานการณ์แล้ว'); };

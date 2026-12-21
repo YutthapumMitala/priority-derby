@@ -7,7 +7,7 @@
   H.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   H.mmss = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
   H.GATES = [['#D7262E', '#fff'], ['#ffffff', '#111d20'], ['#1D4FB8', '#fff'], ['#FFD400', '#111d20'], ['#0B7F38', '#fff'], ['#111111', '#FFD400'], ['#F47A20', '#111d20'], ['#F7A1C4', '#111d20'], ['#2BB5B8', '#111d20'], ['#6B2D8F', '#fff']];
-  H.STEP_TH = { join: 'QR Lobby', profile: 'ชื่อ บทบาท ชุด', criteria: 'เลือกเกณฑ์', scenario: 'สถานการณ์', task: 'ภารกิจหลัก', rank: 'จัดอันดับตามเกณฑ์', open: 'คำถามปลายเปิด', reveal: 'เฉลย', wall: 'Response Wall + คะแนน', top10: 'ล็อก Top 10', shopBrief: 'เตรียมเปิดร้าน', shopOpen: 'ร้านเปิด', shopWrap: 'ปิดร้าน', auctionBrief: 'เตรียมประมูล', lot: 'ประมูล', auctionMid: 'สลับเฟสประมูล', auctionWrap: 'สรุปประมูล', raceBrief: 'เตรียมแข่ง', raceRun: 'กำลังแข่ง', raceResult: 'ผลการแข่ง', conclusion: 'สรุป' };
+  H.STEP_TH = { join: 'QR Lobby', profile: 'ชื่อ บทบาท ชุด', criteria: 'เลือกเกณฑ์', scenario: 'สถานการณ์', task: 'เล่น', reveal: 'เฉลย', market: 'ตลาดมืด', top10: 'ล็อก Top 10', shopBrief: 'เตรียมเปิดร้าน', shopOpen: 'ร้านเปิด', shopWrap: 'ปิดร้าน', auctionBrief: 'เตรียมประมูล', lot: 'ประมูล', auctionMid: 'สลับเฟสประมูล', auctionWrap: 'สรุปประมูล', raceBrief: 'เตรียมแข่ง', raceRun: 'กำลังแข่ง', raceResult: 'ผลการแข่ง', conclusion: 'สรุป' };
   // Anime character as a cached image (chara.js). Small sizes show head and shoulders so faces stay readable.
   H.avatar = (av, n, size) => {
     size = size || 56; const bust = size < 60;
@@ -25,17 +25,15 @@
     };
     return '<svg viewBox="0 0 160 120" width="' + (w || 160) + '" height="' + Math.round((w || 160) * 0.75) + '" role="img" aria-label="ภาพประกอบธีม">' + (S[kind] || S.shop) + '</svg>';
   };
-  // A criterion's world (name, scene) and the constraint / event it adds when ranked 2 or 3. Host edits override the defaults.
-  H.worldOf = (crit) => { const w = PD.WORLDS[crit], e = (H.room.s.themeEdits || {})[crit] || {}; return { name: e.name || w.name, scene: e.scene || w.scene, constraint: e.constraint || PD.CONSTRAINT[crit], event: e.event || PD.EVENT[crit] }; };
   H.critChips = (picks) => picks ? picks.map((c, i) => '<span class="chip"><b class="num">' + (i + 1) + '</b>' + window.PDART.crit(c, 14) + ' ' + PD.CRIT_TH[c] + ' <span class="muted">×' + (3 - i) + '</span></span>').join('') : '<span class="chip">ยังไม่เลือกเกณฑ์</span>';
   H.nick = (id) => { const p = H.room.player(id); return p ? p.nick : '-'; };
   H.player = () => H.me && H.room.player(H.me);
 
   // ---------- state ----------
-  const UI0 = () => ({ nick: '', role: '', picks: [], av: { hair: 1, style: 0, silk: 2, pattern: 0, acc: 1, up: 0, low: 0, neck: 0, glv: 0, shoe: 0, jc: 0, sc: 2, lc: 0, tc: 3 }, avDone: false, pose: 'full', sel: null, placed: {}, rank: {}, ans: {}, raceTarget: null, raceMode: null, bidAdd: 2, msg: null, tests: null, load: null, resetArm: false, cfgOpen: null });
+  const UI0 = () => ({ nick: '', role: '', picks: [], av: { hair: 1, style: 0, silk: 2, pattern: 0, acc: 1, up: 0, low: 0, neck: 0, glv: 0, shoe: 0, jc: 0, sc: 2, lc: 0, tc: 3 }, avDone: false, pose: 'full', sel: null, placed: {}, ci: {}, atk: 'hit', shopTab: 'passive', raceTarget: null, raceMode: null, bidAdd: 2, msg: null, tests: null, load: null, resetArm: false, cfgOpen: null });
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} } };
   H.store = store;
-  H.ui = UI0(); H.me = null; H.speed = 1; H.room = PD.Room.restore(new PD.Room(1).s); H.online = false;
+  H.UI0 = UI0; H.ui = UI0(); H.me = null; H.speed = 1; H.room = PD.Room.restore(new PD.Room(1).s); H.online = false;
   let base = { t: 0, recv: Date.now() };
 
   // ---------- connection ----------
@@ -86,16 +84,82 @@
   function frame() {
     if (H.online && !H.room.s.paused) H.room.s.t = base.t + (Date.now() - base.recv) * H.speed; // smooth timers between updates
     if (tapQ && Date.now() - lastTapSend > 150) { const n = tapQ; tapQ = 0; lastTapSend = Date.now(); post('/api/act', { m: 'tap', a: [n] }, { 'x-token': store.get('pd-token') || '' }); }
-    render(); live();
+    render(); live(); myFx(); myChaos(); myNotes();
   }
   function anim() { // canvases animate at screen rate; state arrives 2-10 times a second
     if (!document.hidden) {
       if (H.online && !H.room.s.paused) H.room.s.t = base.t + (Date.now() - base.recv) * H.speed;
-      if (H.view === 'projector' && H.V.drawRace) H.V.drawRace();
+      if ((H.view === 'projector' || H.view === 'host') && H.V.drawRace) H.V.drawRace(); // host shows a live mini projector
     }
     requestAnimationFrame(anim);
   }
-  H.tap = () => { tapQ++; const r = H.player() && H.room.s.race && H.room.s.race.runners[H.me]; if (r) { r.taps++; } const b = document.querySelector('.run'); if (b && b.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) b.animate([{ transform: 'scale(.95)' }, { transform: 'scale(1)' }], { duration: 120, easing: 'ease-out' }); };
+  H.tap = () => { tapQ++; const r = H.player() && H.room.s.race && H.room.s.race.runners[H.me]; if (r) r.taps++; };
+  // RUN pad lives outside #view so the 10-per-second re-render never replaces it mid-press (that dropped taps on some phones).
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let runpad = null, recent = [];
+  // Every press answers at once: a ripple where the finger landed (outside #view) and a tiny buzz on phones that support it.
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('button:not(:disabled), [role=tab]'); if (!b || b.id === 'runpad') return;
+    if (navigator.vibrate && H.view === 'player') try { navigator.vibrate(8); } catch (x) { /* some browsers block vibrate */ }
+    if (reduce()) return;
+    const r = document.createElement('i'); r.className = 'ripple'; r.style.left = e.clientX + 'px'; r.style.top = e.clientY + 'px';
+    document.body.appendChild(r); r.addEventListener('animationend', () => r.remove());
+  }, { passive: true });
+  function runPad() {
+    runpad = document.createElement('button');
+    runpad.id = 'runpad'; runpad.type = 'button'; runpad.hidden = true; runpad.setAttribute('aria-label', 'RUN แตะรัว ๆ ให้ม้าวิ่ง');
+    runpad.innerHTML = '<span>RUN</span><small>แตะรัว ๆ</small>';
+    const hit = (e) => {
+      e.preventDefault(); H.tap(); const now = Date.now(); recent = recent.filter((x) => x > now - 1000); recent.push(now);
+      runpad.classList.toggle('blaze', recent.length >= 5);
+      if (reduce()) return;
+      const f = document.createElement('i'); f.className = 'flame'; f.style.left = (20 + Math.random() * 60) + '%'; f.style.setProperty('--dx', (Math.random() * 40 - 20) + 'px');
+      runpad.appendChild(f); f.addEventListener('animationend', () => f.remove());
+    };
+    if (window.PointerEvent) runpad.addEventListener('pointerdown', hit); else { runpad.addEventListener('touchstart', hit, { passive: false }); runpad.addEventListener('mousedown', hit); }
+    runpad.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') hit(e); });
+    runpad.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.body.appendChild(runpad);
+    const fx = document.createElement('div'); fx.id = 'fxlayer'; fx.setAttribute('aria-live', 'polite'); document.body.appendChild(fx);
+    const ink = document.createElement('div'); ink.id = 'inklayer'; ink.setAttribute('aria-hidden', 'true'); document.body.appendChild(ink);
+  }
+  // When Gold or coins change, bump the number and float the difference above it (the float lives outside #view, so re-renders don't cut it).
+  const lastMoney = {};
+  function moneyMoved() {
+    for (const el of document.querySelectorAll('#view [data-money]')) {
+      const k = el.dataset.money, v = +el.textContent, was = lastMoney[k]; lastMoney[k] = v;
+      if (was === undefined || was === v || H.view !== 'player') continue;
+      el.classList.add(v > was ? 'up' : 'down');
+      if (reduce()) continue;
+      const r = el.getBoundingClientRect(), f = document.createElement('b');
+      f.className = 'mfloat ' + (v > was ? 'up' : 'down'); f.textContent = (v > was ? '+' : '') + (v - was);
+      f.style.left = (r.right + 6) + 'px'; f.style.top = r.top + 'px'; document.body.appendChild(f); f.addEventListener('animationend', () => f.remove());
+    }
+  }
+  // JITTER / INK / TORNADO aimed at my horse: the phone itself gets hard to use (body[data-chaos] drives the CSS).
+  function myChaos() {
+    const R = H.room.s.race, r = R && R.runners[H.me], live = H.view === 'player' && r && H.room.step().kind === 'raceRun';
+    const c = live ? r.effects.find((e) => e.kind === 'chaos' && e.until > H.room.s.t) : null, v = c ? c.type : '';
+    if (document.body.dataset.chaos !== v) document.body.dataset.chaos = v;
+  }
+  // Flash the screen when my horse is hit, shielded or boosted (race.fx entries aimed at me).
+  let fxSeen = 0;
+  function myFx() {
+    const R = H.room.s.race, el = document.getElementById('fxlayer');
+    if (!el || H.view !== 'player' || !R || !R.runners[H.me]) return;
+    const mine = R.fx.filter((f) => f.id === H.me && f.t > fxSeen); if (!mine.length) return;
+    fxSeen = mine[mine.length - 1].t; const f = mine[mine.length - 1];
+    H.fx(f.tone === 'debuff' ? 'hit' : f.tone === 'shield' ? 'block' : f.tone === 'buff' ? 'buff' : 'swap', f.text);
+  }
+  // One full-screen flash + short text, restarted on every call.
+  H.fx = (cls, text) => { const el = document.getElementById('fxlayer'); if (!el) return; el.className = ''; void el.offsetWidth; el.className = 'show ' + cls; el.textContent = text; };
+  // Black market: someone just attacked me (a new note arrives while the market is open).
+  let noteSeen = null;
+  function myNotes() {
+    const p = H.view === 'player' && H.player(), n = p && p.notes[p.notes.length - 1]; if (!n) return;
+    if (noteSeen === null || n.t <= noteSeen) { noteSeen = Math.max(noteSeen || 0, n.t); return; }
+    noteSeen = n.t; if (H.room.step().kind === 'market') H.fx(n.tone === 'bad' ? 'hit' : n.tone === 'good' ? 'block' : 'buff', n.text);
+  }
   const LIVE = {
     minute: () => { const base0 = PD.STEPS.slice(0, H.room.s.step + 1).reverse().find((x) => x.min != null).min; const into = (H.room.s.t - H.room.s.stepAt) / 1000; return H.mmss((base0 * 60 + Math.max(0, into)) * 1000); },
     stepname: () => { const st = H.room.step(), g = PD.TECH[st.phase]; return (g ? g.title.split(' · ')[0] + ' · ' : '') + H.STEP_TH[st.kind]; },
@@ -108,17 +172,26 @@
   }
   function liveBar() { const el = $('#net'); if (el) { el.textContent = H.online ? 'ออนไลน์' : 'กำลังเชื่อมต่อ…'; el.className = 'net ' + (H.online ? 'on' : 'off'); } }
   let last = '', lastView = '';
+  let enterKey = '', enterAt = 0;
   function render(force) {
     if (!H.V || !H.V[H.view] || drag) return;
     if (H.ui.msg && Date.now() - H.ui.msg.at > 4500) H.ui.msg = null;
     const html = H.V[H.view]();
     if (!force && html === last && lastView === H.view) return;
+    // Re-rendering replaces every element, which would restart running animations. A shared clock lets them resume in phase,
+    // and the entrance animation for a new step continues from where it was instead of replaying.
+    const now = performance.now() | 0, key = H.view + ':' + H.room.step().id;
+    if (key !== enterKey) { enterKey = key; enterAt = now; }
+    document.documentElement.style.setProperty('--clock', -now + 'ms');
+    document.documentElement.style.setProperty('--enter', -(now - enterAt) + 'ms');
     const a = document.activeElement;
     if (!force && a && a.tagName === 'SELECT') return; // keep an open dropdown open
     if (!force && a && a.closest && a.closest('[data-hold]')) return; // Host is typing in a settings box
     const id = a && a.id, sel = a && 'selectionStart' in a ? [a.selectionStart, a.selectionEnd] : null;
     $('#view').innerHTML = html; last = html; lastView = H.view;
-    for (const el of document.querySelectorAll('[data-bind=nick],[data-bind=role],[data-bind=ans]')) { const k = el.dataset.bind; el.value = k === 'ans' ? H.ui.ans[el.dataset.arg] || '' : H.ui[k] || ''; }
+    if (runpad) runpad.hidden = !document.querySelector('#view [data-runslot]');
+    moneyMoved();
+    for (const el of document.querySelectorAll('[data-bind=nick],[data-bind=role]')) el.value = H.ui[el.dataset.bind] || '';
     if (id) { const b = document.getElementById(id); if (b) { b.focus({ preventScroll: true }); if (sel && b.setSelectionRange) try { b.setSelectionRange(sel[0], sel[1]); } catch (e) {} } }
     live();
   }
@@ -209,8 +282,6 @@
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const f = H.A[b.dataset.act]; if (f) { e.preventDefault(); f(b.dataset.arg, b); }
   });
-  document.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-tap]'); if (b) { e.preventDefault(); H.tap(); } });
-  document.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && e.target.closest && e.target.closest('[data-tap]')) { e.preventDefault(); H.tap(); } });
   document.addEventListener('input', (e) => { const t = e.target, k = t.dataset && t.dataset.bind; if (k && H.bind[k]) H.bind[k](t.value, t); });
   document.addEventListener('change', (e) => { const t = e.target, k = t.dataset && t.dataset.change; if (k && H.A[k]) H.A[k](t.value, t); });
   document.addEventListener('submit', (e) => { e.preventDefault(); const f = e.target.dataset.submit; if (f && H.A[f]) H.A[f](e.target); });
@@ -218,6 +289,7 @@
   H.A.sound = () => H.toggleSound();
 
   function boot() {
+    runPad();
     for (const k of Object.keys(H.V)) if (k.startsWith('init')) H.V[k]();
     addEventListener('hashchange', route); route(); soundBtn(); liveBar();
     setInterval(frame, 100); requestAnimationFrame(anim);
