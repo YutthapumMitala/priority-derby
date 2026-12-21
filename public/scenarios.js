@@ -1,5 +1,5 @@
 // PRIORITY DERBY scenario bank: 6 criteria worlds x 4 techniques = 24 packs. Data only, no logic.
-// Each player plays the 4 packs of the world that matches their criterion ranked 1; the projector shows the room's global world.
+// The whole room plays the 4 packs of one set, chosen by the Host. (question and KANO_TUTORIAL are kept as data but no longer shown.)
 // f = fit 0-3 for: bv un ce tr dp tu (business value, user necessity, cost & effort, technical risk, dependency, time urgency)
 // MoSCoW k = M/S/C/W, Kano iv = [answer when the feature exists, answer when it is missing],
 // EVC t = [benefit, penalty if missing, cost, risk] 0-2, WSJF v = value lost, u = urgency, s = job size, all 1-3.
