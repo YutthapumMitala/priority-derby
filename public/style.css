@@ -128,23 +128,12 @@ textarea.t{min-height:110px;resize:vertical;line-height:1.5}
 /* ---------- Phase 1 rework (2026-12-21) ---------- */
 [data-drag]{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .hint{margin:0;font-size:12.5px}
-/* mobile: cards in a 2-column grid, never a sideways strip (no horizontal overflow, no long drags across a narrow screen) */
-.deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:visible;margin:0;padding:0}
-.deck>.acard{min-width:0}
-.cpic{display:flex;align-items:center;justify-content:center;color:var(--ink);flex:none;border-radius:var(--r-s)}
-.acard .cpic{width:100%!important;height:auto!important;aspect-ratio:4/3;border-radius:0}
 .clues{display:flex;gap:4px;flex-wrap:wrap}
-.clue{width:auto;height:auto;border-radius:var(--r-full);background:#fff;color:var(--ink);box-shadow:var(--ring);font-size:11.5px;font-weight:600;padding:1px 8px}
-.tagrow{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;font-size:12px}
-.tagrow .tl{display:inline-flex;align-items:center;gap:3px;color:var(--muted)}
-.lv{display:inline-flex;align-items:center;gap:2px;font-size:11.5px}.lv i{width:7px;height:7px;border-radius:2px;background:var(--line)}
-.lv.v i.f{background:var(--buff)}.lv.b i.f{background:var(--debuff)}.lv b{margin-left:3px;font-weight:700}
 .pick2{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 8px 8px}.pick2 .mini{width:100%;min-height:40px}
 /* criteria picker */
 .critgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .critcard{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;border-radius:var(--r-l);min-height:140px;font-weight:500}
-.critcard .ci{width:40px;height:40px;border-radius:var(--r-m);background:var(--p3);color:var(--p1);display:flex;align-items:center;justify-content:center;margin-bottom:4px}
-.critcard.on .ci{background:var(--p2);color:#fff}
+.critcard .ci{width:40px;height:40px;border-radius:var(--r-m);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
 .critcard b{font-size:15px;line-height:1.25}.critcard .en{font-size:12px;color:var(--muted);font-weight:600}.critcard .ds{font-size:12.5px;line-height:1.4;color:var(--muted)}
 .rank{width:28px;height:28px;flex:none;border-radius:50%;background:var(--p2);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
 .critcard .rank{position:absolute;right:8px;top:8px}
@@ -154,21 +143,11 @@ textarea.t{min-height:110px;resize:vertical;line-height:1.5}
 @media (prefers-reduced-motion:no-preference){.bob{animation:bob 2.4s cubic-bezier(.37,0,.63,1) infinite alternate}@keyframes bob{to{transform:translateY(-5px)}}}
 /* games */
 .world{box-shadow:none}
-.shelf,.qslot{border-radius:var(--r-l);background:#fff;box-shadow:var(--ring);padding:6px 8px;display:flex;flex-direction:column;gap:6px}
-.shelf.over,.qslot.over{box-shadow:var(--ring-on)}
-.shelf .hd,.qslot .hd{display:flex;gap:10px;align-items:center;background:transparent;box-shadow:none;padding:4px;min-height:48px;width:100%}
-.shelf .letter{width:34px;height:34px;flex:none;border-radius:var(--r-s);background:var(--ink);color:#fff;font:700 17px 'Chakra Petch',sans-serif;display:flex;align-items:center;justify-content:center}
-.shelf.sM .letter{background:var(--p2)}
-.onshelf{display:flex;flex-direction:column;gap:6px;border-top:1px dashed var(--line);padding-top:6px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.qn{width:28px;height:28px;flex:none;border-radius:50%;background:var(--p1);color:#fff;display:flex;align-items:center;justify-content:center}
-.mv{display:flex;gap:4px;justify-content:flex-end}.mv .mini{width:auto;min-height:36px;padding:0 10px}
 .iv{display:flex;flex-direction:column;gap:6px}
 .said{display:flex;flex-direction:column;gap:2px;font-size:14px}.said .sl{font:700 11px 'Chakra Petch',sans-serif;letter-spacing:.02em;color:var(--muted)}
 .said.y svg{color:var(--buff)}.said.n svg{color:var(--debuff)}
 .ktypes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}.ktypes .mini{width:100%;min-height:40px;font-size:13px}
-.ranked{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
-.ranked li{display:flex;align-items:center;gap:8px;background:#fff;border-radius:var(--r-l);box-shadow:var(--ring-on);padding:6px 8px;flex-wrap:wrap}
 .check.ok i{background:var(--buff)}.check.no i{background:var(--debuff)}
 .tut{background:#fff8e0}
 .derby{font-family:'Chakra Petch',sans-serif;font-weight:700;font-style:italic;font-size:22px;line-height:1.2;color:var(--p2);margin:0}
@@ -195,15 +174,59 @@ textarea.t{min-height:110px;resize:vertical;line-height:1.5}
   .derbyt{animation:rise .7s cubic-bezier(.23,1,.32,1) both}.t10>.pbox{animation:rise .3s cubic-bezier(.23,1,.32,1) both}@keyframes rise{from{opacity:0;transform:translateY(1.5cqw)}}
   .soldp,.sold{animation:stamp .3s cubic-bezier(.23,1,.32,1) both}@keyframes stamp{from{opacity:0;transform:rotate(8deg) scale(1.6)}}
 }
-.droptray{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0 -16px;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:var(--page);box-shadow:0 -1px 0 var(--line)}
-.droptray button{min-height:56px;padding:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12.5px;line-height:1.2}
-.droptray button.over{box-shadow:var(--ring-on)}
-.droptray span{font-size:11.5px;color:var(--muted);font-weight:500}
 .wait .wi{flex:1;background:#fff;border-radius:var(--r-m);padding:10px 12px;box-shadow:var(--ring);margin-bottom:6px}
 .wait img{flex:none;width:120px;height:auto}
-/* EVC and WSJF cards carry 4-5 level meters: one per row, picture on the left */
-.deck.one{grid-template-columns:minmax(0,1fr)}
-.deck.one .acard{display:grid;grid-template-columns:104px minmax(0,1fr);align-items:start}
-.deck.one .acard .art{margin:8px 0 0 8px;border-radius:var(--r-s);overflow:hidden}
-.deck.one .pick2{grid-column:1/-1}
-.tagrow{flex-wrap:nowrap}.tagrow .tl{flex:1;min-width:0;flex-direction:row;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lv{flex:none;white-space:nowrap}
+
+/* restored original layout (owner preference, 2026-12-21) */
+.bucket .bdesc{font-size:12px;line-height:1.35}
+.rrow{display:flex;gap:6px;align-items:center}.rrow>.cardbtn{flex:1;min-width:0}
+.arr{display:flex;flex-direction:column;gap:4px}.mini.ar{width:36px;min-height:34px;padding:0;display:flex;align-items:center;justify-content:center}
+.qrow{border-radius:var(--r-l);background:#fff;box-shadow:var(--ring);display:flex;align-items:center;gap:4px;padding-right:6px}.qrow>.cardbtn{flex:1;box-shadow:none}
+.qrow .arr{flex-direction:row}.qrow.over,.bucket.over{box-shadow:var(--ring-on)}
+.avprev{position:sticky;top:0;z-index:3;display:flex;flex-direction:column;align-items:center;gap:6px}
+.avprev img{max-height:300px;width:auto}
+.avtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.avtabs button{min-height:44px;padding:0 4px;font-size:13.5px}
+/* race panels (Part M4, M5) */
+.rstat{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;font-size:12.5px;text-align:center}.rstat b{display:block;font-size:20px}
+.track.big{height:26px;position:relative}.track.big span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--ink)}
+.run{position:sticky;bottom:8px;z-index:4;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.run span{font-size:64px;line-height:1}.run small{font:600 14px 'Anuphan',sans-serif;font-style:normal;opacity:.9}
+.run:active{transform:scale(.97);box-shadow:0 3px 0 #8f0244}
+.fxrow{display:flex;flex-wrap:wrap;gap:6px}
+.fx{display:inline-flex;align-items:center;gap:6px;border-radius:var(--r-m);padding:6px 10px;font-weight:700;font-size:16px}
+.fx small{font-size:13px}.fx em{font-style:normal;font-weight:500;font-size:12px}
+.fx.buff{background:#ddf3e7;color:#08703f}.fx.debuff{background:#fbe3e2;color:#a3201b}.fx.shield{background:#e3edfd;color:#1f4fa8}
+.ultb{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 12px;min-height:72px;width:100%;font-family:inherit;font-style:normal}
+.ultb span{display:flex;flex-direction:column;gap:2px}.ultb b{font-family:'Chakra Petch',sans-serif;font-style:italic;font-size:17px}.ultb small{font-weight:500;font-size:12.5px;opacity:.9}
+.horses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.horse{display:flex;align-items:center;gap:6px;text-align:left;padding:6px;min-height:64px}
+.horse .hn{width:26px;height:26px;flex:none;border-radius:var(--r-s);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1.5px var(--ink)}
+.horse .hi{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}.horse .hi b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}.horse .hi .muted{font-size:11.5px;font-weight:500}.horse .track{height:6px}
+.sup,.dis{min-height:72px;font:700 italic 22px 'Chakra Petch',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff}
+.sup{background:var(--buff)}.dis{background:var(--debuff)}.sup small,.dis small{font:500 12px 'Anuphan',sans-serif}
+.uselist{display:flex;flex-direction:column;gap:6px}.uselist button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:8px 12px;min-height:56px}.uselist small{font-weight:500;color:var(--muted)}
+/* racer lobby (Part M1) */
+.rlobby{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:.8cqw}
+.rl{position:relative;display:flex;flex-direction:column;align-items:center;gap:.3cqw;text-align:center;padding:.8cqw}
+.rl img{width:7cqw;height:auto}.rl .gate{position:absolute;left:.6cqw;top:.6cqw;width:2.2cqw;height:2.2cqw;border-radius:.4cqw;display:flex;align-items:center;justify-content:center;font-size:1.3cqw;box-shadow:0 0 0 .15cqw #0b1a20}
+.rl .wn{font-size:1.4cqw;font-weight:700;color:#fff}.rlit{display:flex;gap:.3cqw;flex-wrap:wrap;justify-content:center;min-height:1.8cqw}
+.rl .rdy{font:700 1.2cqw 'Chakra Petch',sans-serif;color:var(--nmuted)}.rl.ok{box-shadow:0 0 0 .25cqw var(--nbuff)}.rl.ok .rdy{color:var(--nbuff)}
+@media (prefers-reduced-motion:no-preference){.rl{animation:rise .3s cubic-bezier(.23,1,.32,1) both}}
+/* slides and references (Part B, A2) */
+.stage.slide{background:#000}#slidebox{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.slidefile{width:100%;height:100%;object-fit:contain;border:0;display:block}
+.fsb{position:absolute;right:1cqw;bottom:1cqw;opacity:.25;min-height:36px;font-size:13px}.fsb:hover,.fsb:focus-visible{opacity:1}
+#view:fullscreen{background:#05090b}#view:fullscreen .proj{min-height:100dvh;padding:0}#view:fullscreen .stage{width:min(100vw,calc(100dvh * 16 / 9));border-radius:0}
+.upl{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14px;border-radius:var(--r-m);box-shadow:var(--ring);padding:0 12px;min-height:44px;cursor:pointer;background:#fff}.upl input{max-width:200px;font-size:12px}
+.lnk{font-weight:700;color:var(--p1)}
+.slist{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:520px;overflow:auto}
+.srow{display:flex;gap:8px;align-items:center;background:#fff;border-radius:var(--r-m);box-shadow:var(--ring);padding:6px}.srow.cur{box-shadow:var(--ring-on)}
+.sgo{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;min-height:0;box-shadow:none;background:transparent}
+.sthumb{width:96px;height:54px;object-fit:contain;background:#111;border-radius:var(--r-s);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:12px;text-align:center;line-height:1.2}
+.sfields{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.presenter{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px}.pcur{aspect-ratio:16/9;background:#000;border-radius:var(--r-m);overflow:hidden}
+.pside{display:flex;flex-direction:column;gap:6px}.notes{white-space:pre-wrap;background:#fff8e0;border-radius:var(--r-m);padding:8px;margin:0;font-size:15px;line-height:1.5}
+.refform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.refgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
+.ref{display:flex;flex-direction:column;gap:4px;background:#fff;border-radius:var(--r-m);box-shadow:var(--ring);padding:8px;font-size:12.5px}
+.ref img{width:100%;height:150px;object-fit:cover;border-radius:var(--r-s);display:block}.ref .sthumb{width:100%;height:150px}

@@ -107,19 +107,96 @@
       (t ? '<div style="margin-top:8px;font-size:13px"><b>' + t.filter((x) => x.pass).length + '/' + t.length + ' ผ่าน</b>' + t.map((x) => '<div style="color:' + (x.pass ? 'var(--buff)' : 'var(--debuff)') + '">' + (x.pass ? 'ผ่าน · ' : 'ไม่ผ่าน · ') + h.esc(x.name) + '</div>').join('') + '</div>' : '') +
       (L ? '<div style="margin-top:8px;font-size:13px">' + L.map((x) => '<div><b>' + h.esc(x[0]) + '</b> ' + h.esc(x[1]) + '</div>').join('') + '</div>' : '') + '</section>';
   }
+  // ---------- SLIDE PRESENTATION (Part B): decks live in this browser's IndexedDB; the projector window in the same browser shows them ----------
+  const CATS = ['Character Design', 'Outfit Design', 'Player UI', 'Host UI', 'Projector', 'Game Activities', 'Racing Scene', 'Icons', 'Item Illustrations', 'Backgrounds', 'Slide Design'];
+  function slidesPanel() {
+    const h = H(), R = h.room, u = h.ui, decks = u.decks || [], sl = R.s.slide || {}, deck = decks.find((d) => d.id === (u.deckSel || sl.deck)) || decks[0];
+    const live = deck && sl.deck === deck.id, cur = live ? sl.idx : -1, L = window.PDLOCAL;
+    const thumb = (x) => x.kind === 'pdf' ? '<span class="sthumb pdf">PDF<br>หน้า ' + x.page + '</span>' : '<img class="sthumb" src="' + L.url(x.fid, x.blob) + '" alt="" width="96" height="54">';
+    return '<section style="grid-column:1/-1" data-hold><div class="row" style="justify-content:space-between"><h2 style="margin:0">SLIDE PRESENTATION</h2><span class="muted" style="font-size:13px">ไฟล์อยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น · เปิดหน้า Projector บนเครื่องเดียวกัน</span></div>' +
+      '<div class="row" style="margin-top:8px"><select class="t" style="width:auto;padding:8px" id="deckSel" data-change="deckSel" aria-label="เลือกชุดสไลด์">' + (decks.length ? decks.map((d) => '<option value="' + d.id + '"' + (deck && d.id === deck.id ? ' selected' : '') + '>' + h.esc(d.name) + ' (' + d.slides.length + ')</option>').join('') : '<option>ยังไม่มีชุดสไลด์</option>') + '</select>' +
+      '<button data-act="deckNew">ชุดใหม่</button>' + (deck ? '<button data-act="deckRename">เปลี่ยนชื่อชุด</button><button style="color:var(--debuff)" data-act="deckDel">ลบชุด</button>' : '') +
+      (deck ? '<label class="upl">เพิ่มไฟล์ PDF, PNG, JPG, WebP<input type="file" id="slideFile" data-change="slideFiles" accept=".pdf,.png,.jpg,.jpeg,.webp,.pptx" multiple></label>' : '') + '<a class="lnk" href="/projector" target="pdproj">เปิดหน้า Projector</a></div>' +
+      (deck ? '<div class="row" style="margin-top:8px"><button data-act="slideGo" data-arg="' + Math.max(0, cur - 1) + '"' + (live ? '' : ' disabled') + '>ก่อนหน้า</button><button class="dark" data-act="slideGo" data-arg="' + (cur < 0 ? 0 : Math.min(deck.slides.length - 1, cur + 1)) + '">' + (cur < 0 ? 'เริ่มที่หน้า 1' : 'ถัดไป') + '</button>' +
+        '<button class="' + (live && sl.on ? 'dark' : '') + '" aria-pressed="' + !!(live && sl.on) + '" data-act="slideOn">' + (live && sl.on ? 'กำลังแสดงบนจอ' : 'แสดงบนจอ Projector') + '</button><button class="' + (u.presenter ? 'dark' : '') + '" data-act="presenter">Presenter Mode</button>' +
+        '<span class="muted" style="font-size:13px">ช่วงสรุปแสดงชุดนี้อัตโนมัติ · บนจอ Projector กด F หรือปุ่มเต็มจอ</span></div>' +
+        (u.presenter && live && deck.slides[cur] ? '<div class="presenter"><div class="pcur">' + L.slideHtml(deck.slides[cur]) + '</div><div class="pside"><b>หน้า ' + (cur + 1) + '/' + deck.slides.length + ' · ' + h.esc(deck.slides[cur].name) + '</b>' +
+          (deck.slides[cur + 1] ? '<span class="muted">ถัดไป</span>' + thumb(deck.slides[cur + 1]) : '<span class="muted">หน้าสุดท้าย</span>') + '<b>Speaker Notes</b><p class="notes">' + h.esc(deck.slides[cur].notes || 'ไม่มีบันทึก') + '</p></div></div>' : '') +
+        '<div class="slist">' + deck.slides.map((x, i) => '<div class="srow' + (i === cur ? ' cur' : '') + '"><button class="sgo" data-act="slideGo" data-arg="' + i + '" aria-label="แสดงหน้า ' + (i + 1) + '">' + thumb(x) + '<span class="num">' + (i + 1) + '</span></button>' +
+          '<div class="sfields"><input class="t" style="padding:6px" id="sn-' + x.id + '" data-change="slideName" data-arg="' + x.id + '" value="' + h.esc(x.name) + '" aria-label="ชื่อสไลด์ ' + (i + 1) + '"><textarea class="t" style="min-height:44px;padding:6px;font-size:13px" id="sno-' + x.id + '" data-change="slideNotes" data-arg="' + x.id + '" placeholder="Speaker notes (เห็นเฉพาะ Host)" aria-label="บันทึกผู้พูด ' + (i + 1) + '">' + h.esc(x.notes || '') + '</textarea></div>' +
+          '<span class="arr"><button class="mini ar" aria-label="เลื่อนขึ้น" data-act="slideMove" data-arg="' + i + ':-1"' + (i ? '' : ' disabled') + '>ขึ้น</button><button class="mini ar" aria-label="เลื่อนลง" data-act="slideMove" data-arg="' + i + ':1"' + (i < deck.slides.length - 1 ? '' : ' disabled') + '>ลง</button><button class="mini ar" style="color:var(--debuff)" aria-label="ลบสไลด์" data-act="slideDel" data-arg="' + x.id + '">ลบ</button></span></div>').join('') +
+        (deck.slides.length ? '' : '<p class="muted">ยังไม่มีสไลด์ เพิ่มไฟล์ด้านบน (PowerPoint ให้ Export เป็น PDF หรือรูปก่อน)</p>') + '</div>' : '') + '</section>';
+  }
+  // ---------- DESIGN REFERENCE GALLERY (Part A2): repo references (docs/design-references) + images the owner adds on this computer ----------
+  function galleryPanel() {
+    const h = H(), u = h.ui, key = encodeURIComponent(h.store.get('pd-host') || ''), f = u.refCat || '', L = window.PDLOCAL;
+    const card = (r, src, local) => '<div class="ref">' + (r.kind === 'pdf' ? '<a class="sthumb pdf" href="' + src + '" target="_blank" rel="noopener">PDF</a>' : '<a href="' + src + '" target="_blank" rel="noopener"><img src="' + src + '" alt="' + h.esc(r.name) + '" loading="lazy" width="200" height="150"></a>') +
+      '<b>' + h.esc(r.name) + '</b><span class="tag">' + h.esc(r.category) + '</span><span class="muted">' + h.esc(r.description || '') + '</span><span><b>หน้าจอ:</b> ' + h.esc(r.target || '-') + '</span><span><b>บันทึก:</b> ' + h.esc(r.notes || '-') + '</span>' +
+      (local ? '<button class="mini" style="color:var(--debuff)" data-act="refDel" data-arg="' + r.id + '">ลบ</button>' : '<span class="muted" style="font-size:11px">จาก Repository</span>') + '</div>';
+    const repo = (u.repoRefs || []).filter((r) => !f || r.category === f), mine = (u.refs || []).filter((r) => !f || r.category === f);
+    return '<section style="grid-column:1/-1" data-hold><div class="row" style="justify-content:space-between"><h2 style="margin:0">DESIGN REFERENCE GALLERY</h2><span class="muted" style="font-size:13px">สำหรับทีมพัฒนาเท่านั้น ไม่แสดงให้ผู้เล่น · ห้ามใช้เป็น Production Asset</span></div>' +
+      '<div class="row" style="margin-top:8px"><select class="t" style="width:auto;padding:8px" id="refCat" data-change="refCat" aria-label="กรองหมวด"><option value="">ทุกหมวด</option>' + CATS.map((c) => '<option' + (c === f ? ' selected' : '') + '>' + c + '</option>').join('') + '</select>' +
+      '<details' + (u.cfgOpen === 'refAdd' ? ' open' : '') + ' data-open="refAdd"><summary style="font-weight:700;cursor:pointer;min-height:40px;display:flex;align-items:center">เพิ่มภาพ Reference</summary><div class="refform">' +
+      '<label class="f">ไฟล์ (PNG, JPG, WebP, PDF)<input type="file" id="refFile" accept=".png,.jpg,.jpeg,.webp,.pdf"></label><label class="f">ชื่อ<input class="t" id="refName" maxlength="60"></label>' +
+      '<label class="f">หมวด<select class="t" id="refCatNew">' + CATS.map((c) => '<option>' + c + '</option>').join('') + '</select></label><label class="f">คำอธิบาย<input class="t" id="refDesc" maxlength="160"></label>' +
+      '<label class="f">หน้าจอเป้าหมาย<input class="t" id="refTarget" maxlength="80"></label><label class="f">Design Notes<input class="t" id="refNotes" maxlength="200"></label><button class="dark" data-act="refAdd">บันทึก</button></div></details></div>' +
+      '<div class="refgrid">' + repo.map((r) => card(r, '/design-ref/' + r.file + '?key=' + key)).join('') + mine.map((r) => card(r, L.url(r.id, r.blob), true)).join('') + '</div></section>';
+  }
+  async function loadLocal() {
+    const h = H(), L = window.PDLOCAL;
+    try { h.ui.decks = (await L.all('decks')).sort((a, b) => a.created - b.created); h.ui.refs = await L.all('refs'); } catch (e) { h.flash('เบราว์เซอร์นี้เก็บไฟล์ในเครื่องไม่ได้: ' + e.message, 'bad'); }
+    if (!h.ui.repoRefs && h.store.get('pd-host')) fetch('/design-ref/index.json?key=' + encodeURIComponent(h.store.get('pd-host'))).then((r) => r.ok ? r.json() : []).then((j) => { h.ui.repoRefs = j; h.render(true); }).catch(() => {});
+    h.render(true);
+  }
   V.host = () => {
     const h = H(), R = h.room, st = R.step(), g = PD.TECH[st.phase];
     if (!h.store.get('pd-host')) return login();
+    if (!h.ui.localLoaded) { h.ui.localLoaded = true; loadLocal(); }
     if (!h.online) return '<div class="phone"><div class="pbody"><div class="toast info">กำลังเชื่อมต่อเซิร์ฟเวอร์…</div>' + (h.ui.msg ? '<div class="toast ' + h.ui.msg.tone + '">' + h.esc(h.ui.msg.text) + '</div>' : '') + '</div></div>';
     return '<div class="host"><div style="display:flex;flex-direction:column;gap:14px">' + timeline() + demo() + '</div>' +
       '<div style="display:flex;flex-direction:column;gap:14px"><section><div class="row" style="justify-content:space-between"><h2 style="margin:0">' + (g ? g.title + ' · ' : '') + h.STEP_TH[st.kind] + '</h2><span class="num" style="font-size:22px">' + (R.s.paused ? 'หยุดอยู่ · ' : '') + 'เหลือ <span data-live="timer"></span></span></div>' +
       (h.ui.msg ? '<div class="toast ' + h.ui.msg.tone + '">' + h.esc(h.ui.msg.text) + '</div>' : '') + stats() + context() + '</section></div>' +
-      '<div style="display:flex;flex-direction:column;gap:14px">' + world() + settings() + '</div>' + table() + '</div>';
+      '<div style="display:flex;flex-direction:column;gap:14px">' + world() + settings() + '</div>' + table() + slidesPanel() + galleryPanel() + '</div>';
   };
 
   V.initHost = () => {
     const h = H(), a = h.A, call = h.hostCall;
     a.hostLogin = (form) => h.hostLogin(form.key.value);
+    const L = window.PDLOCAL, deckNow = () => (h.ui.decks || []).find((d) => d.id === (h.ui.deckSel || (h.room.s.slide || {}).deck)) || (h.ui.decks || [])[0];
+    const saveDeck = async (d) => { await L.put('decks', d); await loadLocal(); };
+    a.deckSel = (v) => { h.ui.deckSel = v; h.render(true); };
+    a.deckNew = async () => { const n = window.prompt('ชื่อชุดสไลด์', 'สไลด์ Workshop'); if (!n) return; const d = { id: L.uid(), name: n.slice(0, 60), created: Date.now(), slides: [] }; h.ui.deckSel = d.id; await saveDeck(d); };
+    a.deckRename = async () => { const d = deckNow(); const n = d && window.prompt('ชื่อชุดสไลด์ใหม่', d.name); if (n) { d.name = n.slice(0, 60); await saveDeck(d); } };
+    a.deckDel = async () => { const d = deckNow(); if (d && window.confirm('ลบชุด "' + d.name + '" และสไลด์ทั้งหมดในเครื่องนี้? กู้คืนไม่ได้')) { await L.del('decks', d.id); h.ui.deckSel = null; await loadLocal(); } };
+    a.slideFiles = async (v, el) => {
+      const d = deckNow(); if (!d) return;
+      for (const f of el.files) {
+        if (/\.pptx$/i.test(f.name)) { h.flash('PPTX แปลงในเบราว์เซอร์ไม่ได้ ให้ Export เป็น PDF หรือรูปจาก PowerPoint ก่อน', 'bad'); continue; }
+        if (!/\.(pdf|png|jpe?g|webp)$/i.test(f.name)) { h.flash('ไม่รองรับไฟล์ ' + f.name, 'bad'); continue; }
+        const base = f.name.replace(/\.[^.]+$/, '');
+        if (/\.pdf$/i.test(f.name)) { let n = await L.pdfPages(f); if (!n) n = parseInt(window.prompt('ไฟล์ ' + f.name + ' มีกี่หน้า', '10'), 10) || 1; const fid = L.uid(); for (let i = 1; i <= Math.min(n, 300); i++) d.slides.push({ id: L.uid(), fid, kind: 'pdf', blob: f, page: i, name: base + ' หน้า ' + i, notes: '' }); }
+        else { const id = L.uid(); d.slides.push({ id, fid: id, kind: 'img', blob: f, page: 1, name: base, notes: '' }); }
+      }
+      await saveDeck(d); h.flash('เพิ่มสไลด์แล้ว', 'good');
+    };
+    const slideSet = (o) => { const d = deckNow(), sl = h.room.s.slide || {}; return call('slide', [Object.assign({ deck: d && d.id, idx: sl.deck === (d && d.id) ? sl.idx : 0, on: sl.deck === (d && d.id) && sl.on }, o)]); };
+    a.slideGo = (i) => slideSet({ idx: +i });
+    a.slideOn = () => { const sl = h.room.s.slide || {}, d = deckNow(); slideSet({ on: !(sl.on && sl.deck === (d && d.id)) }); };
+    a.presenter = () => { h.ui.presenter = !h.ui.presenter; h.render(true); };
+    const slideEdit = async (id, f) => { const d = deckNow(), x = d && d.slides.find((y) => y.id === id); if (x) { f(x, d); await saveDeck(d); } };
+    a.slideName = (v, el) => slideEdit(el.dataset.arg, (x) => { x.name = String(v).slice(0, 80); });
+    a.slideNotes = (v, el) => slideEdit(el.dataset.arg, (x) => { x.notes = String(v).slice(0, 2000); });
+    a.slideMove = (arg) => { const [i, dir] = arg.split(':').map(Number), d = deckNow(), j = i + dir; if (!d || j < 0 || j >= d.slides.length) return; [d.slides[i], d.slides[j]] = [d.slides[j], d.slides[i]]; saveDeck(d); };
+    a.slideDel = (id) => slideEdit(id, (x, d) => { d.slides = d.slides.filter((y) => y.id !== id); });
+    a.refCat = (v) => { h.ui.refCat = v; h.render(true); };
+    a.refAdd = async () => {
+      const $ = (id) => document.getElementById(id), f = $('refFile').files[0], name = $('refName').value.trim();
+      if (!f || !name) return h.flash('เลือกไฟล์และใส่ชื่อก่อน', 'bad');
+      if (!/\.(png|jpe?g|webp|pdf)$/i.test(f.name)) return h.flash('รองรับ PNG, JPG, WebP และ PDF', 'bad');
+      await L.put('refs', { id: L.uid(), blob: f, kind: /\.pdf$/i.test(f.name) ? 'pdf' : 'img', name: name.slice(0, 60), category: $('refCatNew').value, description: $('refDesc').value.slice(0, 160), target: $('refTarget').value.slice(0, 80), notes: $('refNotes').value.slice(0, 200), added: Date.now() });
+      await loadLocal(); h.flash('บันทึกภาพ Reference แล้ว', 'good');
+    };
+    a.refDel = async (id) => { if (window.confirm('ลบภาพนี้ออกจากเครื่องนี้?')) { await L.del('refs', id); await loadLocal(); } };
     a.logout = () => { h.store.set('pd-host', null); h.render(true); };
     a.pause = () => call('pause', []);
     a.speed = (k) => call('speed', [+k]);

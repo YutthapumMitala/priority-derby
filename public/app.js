@@ -32,7 +32,7 @@
   H.player = () => H.me && H.room.player(H.me);
 
   // ---------- state ----------
-  const UI0 = () => ({ nick: '', role: '', picks: [], av: { hair: 1, style: 0, silk: 2, pattern: 2, acc: 1 }, avDone: false, pose: 'idle', sel: null, placed: {}, rank: {}, ans: {}, raceItem: null, raceTarget: null, freeMode: null, bidAdd: 2, msg: null, tests: null, load: null, resetArm: false, cfgOpen: null });
+  const UI0 = () => ({ nick: '', role: '', picks: [], av: { hair: 1, style: 0, silk: 2, pattern: 0, acc: 1, up: 0, low: 0, neck: 0, glv: 0, shoe: 0, jc: 0, sc: 2, lc: 0, tc: 3 }, avDone: false, pose: 'full', sel: null, placed: {}, rank: {}, ans: {}, raceTarget: null, raceMode: null, bidAdd: 2, msg: null, tests: null, load: null, resetArm: false, cfgOpen: null });
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} } };
   H.store = store;
   H.ui = UI0(); H.me = null; H.speed = 1; H.room = PD.Room.restore(new PD.Room(1).s); H.online = false;
@@ -95,7 +95,7 @@
     }
     requestAnimationFrame(anim);
   }
-  H.tap = () => { tapQ++; const r = H.player() && H.room.s.race && H.room.s.race.runners[H.me]; if (r) { r.taps++; } };
+  H.tap = () => { tapQ++; const r = H.player() && H.room.s.race && H.room.s.race.runners[H.me]; if (r) { r.taps++; } const b = document.querySelector('.run'); if (b && b.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) b.animate([{ transform: 'scale(.95)' }, { transform: 'scale(1)' }], { duration: 120, easing: 'ease-out' }); };
   const LIVE = {
     minute: () => { const base0 = PD.STEPS.slice(0, H.room.s.step + 1).reverse().find((x) => x.min != null).min; const into = (H.room.s.t - H.room.s.stepAt) / 1000; return H.mmss((base0 * 60 + Math.max(0, into)) * 1000); },
     stepname: () => { const st = H.room.step(), g = PD.TECH[st.phase]; return (g ? g.title.split(' · ')[0] + ' · ' : '') + H.STEP_TH[st.kind]; },

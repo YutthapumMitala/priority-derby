@@ -3,9 +3,9 @@
 # and two slots (<!--PAT--> uniform motif, <!--ACC--> head accessory); public/chara.js fills them from each
 # player's avatar, so every look is drawn in the browser without extra files.
 # Also writes the academy background and the 7 card/item pictures that replace their flat versions.
-# Run: python3 tools/gen_anime.py   -> public/chara-art.js, public/art/bg-academy.svg, public/art/{m1,k2,w1,w2,...}.svg
+# Run: python3 tools/gen_anime.py   -> public/chara-art.js, public/art.json (bg-academy, m1, k2, w1, w2, ...)
 # shortcut: hand-drawn vector art, not painted illustration; swap for painted art later, names stay.
-import os
+import json, os
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'art')
 LINE = '#3a2a35'
@@ -39,7 +39,7 @@ def defs(L, k):
             '<linearGradient id="hg%s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset=".55" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % (k, h[2], h[0], h[1]) +
             '<linearGradient id="eg%s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset=".55" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % (k, e[0], e[1], e[2]) +
             '<linearGradient id="sk%s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % (k, SKIN_HI, SKIN) +
-            '<linearGradient id="nv%s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%s"/><stop offset=".6" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % (k, NAVY_HI, NAVY, NAVY_SH) +
+            '<linearGradient id="nv%s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="%s"/><stop offset=".6" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % (k, '$J2$', '$J0$', '$J1$') +
             '<clipPath id="face%s"><path d="%s"/></clipPath>' % (k, FACE) +
             '<clipPath id="eye%s"><path d="%s"/></clipPath>' % (k, EYE) +
             '<clipPath id="torso%s"><path d="%s"/></clipPath>' % (k, TORSO) +
@@ -130,47 +130,68 @@ def front_hair(L, k):
     return s
 
 
-def uniform(L, k):
-    nv = 'url(#nv%s)' % k
-    s = p('M184 232 L184 292 Q200 302 216 292 L216 232 Z', SKIN)                           # neck
-    s += p('M184 236 Q200 262 216 236 L216 268 Q200 276 184 268 Z', SKIN_SH, 'none')
-    s += p(SKIRT, nv)
-    s += ''.join(p('M%d 474 L%d 606' % (a, b), 'none', NAVY_SH, 2) for a, b in ((152, 136), (176, 168), (200, 200), (224, 232), (248, 264)))
-    s += shade('M200 470 L298 470 L298 630 L232 630 Z', NAVY_SH, 'skirt' + k, .55)
-    s += p('M106 592 Q200 612 294 592', 'none', GOLD, 4)
-    s += p(TORSO, nv)
-    s += shade('M238 284 L300 284 L300 500 L234 500 Q258 400 238 284 Z', NAVY_SH, 'torso' + k, .8)
-    s += p('M182 286 L200 382 L218 286 Q200 298 182 286 Z', WHITE)                          # blouse
-    s += p('M182 286 L160 300 L176 350 L200 382 Z', NAVY_SH) + mirror(p('M182 286 L160 300 L176 350 L200 382 Z', NAVY_SH))
-    s += both(p('M182 286 L200 382', 'none', GOLD, 3) + p('M184 284 L175 302 L197 300 Z', WHITE, LINE, 1.6))
-    s += p('M200 382 L200 488', 'none', LINE, 1.8)
-    s += p('M118 472 Q160 488 200 488 Q240 488 282 472', 'none', GOLD, 3.5)
-    s += both('<circle cx="184" cy="408" r="5" fill="%s" stroke="%s" stroke-width="1.6"/><circle cx="184" cy="442" r="5" fill="%s" stroke="%s" stroke-width="1.6"/>' % (GOLD, LINE, GOLD, LINE))
-    s += both(p('M122 306 Q140 292 162 296 L160 308 Q140 306 128 318 Z', GOLD, LINE, 1.6) + p('M128 318 l-2 8 M136 312 l-1 8 M144 308 l0 8', 'none', GOLD_SH, 1.6))
-    # crest: shield with a horseshoe, on the character's left breast
-    s += p('M230 336 L252 336 L252 352 Q241 364 230 352 Z', GOLD, LINE, 1.6) + p('M236 352 L236 344 Q241 338 246 344 L246 352', 'none', NAVY, 2)
-    s += p('M226 366 L258 364', 'none', NAVY_SH, 2)
-    # ribbon tie
-    s += p('M200 300 L176 288 L178 316 Z', L['ribbon']) + p('M200 300 L224 288 L222 316 Z', L['ribbon'])
-    s += p('M196 304 L186 340 L198 334 Z M204 304 L214 340 L202 334 Z', L['ribbon'])
-    s += '<rect x="194" y="294" width="12" height="13" rx="3" fill="%s" stroke="%s" stroke-width="1.8"/>' % (L['ribbon'], LINE)
-    return s
-
-
-def arms(L, k):
-    a = p('M118 318 Q98 332 97 384 L100 472 Q103 500 110 512 L138 512 Q134 470 136 430 L134 344 Z', 'url(#nv%s)' % k)
-    a += p('M124 340 Q112 400 116 500', 'none', NAVY_HI, 2.5, ' opacity=".7"')
-    a += p('M103 424 Q118 432 133 422 M106 436 Q118 440 130 434', 'none', NAVY_SH, 1.8)
-    a += p('M109 498 L139 498 L140 516 L109 516 Z', WHITE) + p('M109 498 L139 498', 'none', GOLD, 3)
-    a += p('M111 516 Q108 540 121 552 Q136 556 140 538 L140 516 Z', SKIN)
-    return both(a)
+NECK_SKIN = p('M184 232 L184 292 Q200 302 216 292 L216 232 Z', SKIN) + p('M184 236 Q200 262 216 236 L216 268 Q200 276 184 268 Z', SKIN_SH, 'none')
+HANDS = both(p('M111 516 Q108 540 121 552 Q136 556 140 538 L140 516 Z', SKIN))
+# Modular outfit (Part H). Every piece is drawn on the same body outline (TORSO, waist y=470, legs x 146-199 mirrored),
+# so pieces line up at the same anchor whatever is combined. Colour tokens: $J0-2$ jacket, $S0$/$S1$ inner shirt,
+# $K0$/$K1$ lower, $RB$ ribbon/tie, $AC$ accessory, $T0$/$T1$ stockings, $SH$ shoes.
+def jacket_body():
+    return p(TORSO, 'url(#nvc)') + shade('M238 284 L300 284 L300 500 L234 500 Q258 400 238 284 Z', '$J1$', 'torsoc', .55)
+SHIRT_V = p('M182 286 L200 382 L218 286 Q200 298 182 286 Z', '$S0$') + both(p('M184 284 L175 302 L197 300 Z', '$S0$', LINE, 1.6))
+LAPEL = p('M182 286 L160 300 L176 350 L200 382 Z', '$J1$') + mirror(p('M182 286 L160 300 L176 350 L200 382 Z', '$J1$'))
+BUTTONS = lambda c: both('<circle cx="184" cy="408" r="5" fill="%s" stroke="%s" stroke-width="1.6"/><circle cx="184" cy="442" r="5" fill="%s" stroke="%s" stroke-width="1.6"/>' % (c, LINE, c, LINE))
+HEM = p('M118 472 Q160 488 200 488 Q240 488 282 472', 'none', GOLD, 3.5)
+UPPER = [
+    # 0 Classic Academy Blazer
+    jacket_body() + SHIRT_V + LAPEL + both(p('M182 286 L200 382', 'none', GOLD, 3)) + p('M200 382 L200 488', 'none', LINE, 1.8) + HEM + BUTTONS(GOLD) +
+    both(p('M122 306 Q140 292 162 296 L160 308 Q140 306 128 318 Z', GOLD, LINE, 1.6)) +
+    p('M230 336 L252 336 L252 352 Q241 364 230 352 Z', GOLD, LINE, 1.6) + p('M236 352 L236 344 Q241 338 246 344 L246 352', 'none', '$J0$', 2),
+    # 1 Royal Racing Jacket: high collar, gold frogging, epaulettes
+    jacket_body() + p('M182 284 L182 304 Q200 314 218 304 L218 284 Q200 294 182 284 Z', '$J1$') + p('M200 300 L200 488', 'none', GOLD, 3) +
+    ''.join(both(p('M168 %d L198 %d' % (y, y), 'none', GOLD, 4) + '<circle cx="168" cy="%d" r="3.5" fill="%s" stroke="%s" stroke-width="1.2"/>' % (y, GOLD, LINE)) for y in (340, 370, 400, 430)) +
+    both(p('M118 304 Q142 288 166 294 L166 312 Q142 308 124 322 Z', GOLD, LINE, 1.6) + p('M124 322 l-3 10 M132 316 l-2 10 M140 312 l-1 10 M148 310 l0 10', 'none', GOLD, 2)) + HEM,
+    # 2 Varsity Jacket: contrast placket, ribbed hem, letter patch
+    jacket_body() + SHIRT_V + p('M184 290 L200 300 L216 290 L216 488 L184 488 Z', '$S1$') + BUTTONS('#ffffff') +
+    p('M118 462 Q160 478 200 478 Q240 478 282 462 L282 476 Q240 492 200 492 Q160 492 118 476 Z', '$S1$') +
+    p('M232 340 h26 v30 h-26 Z', '$S0$', LINE, 1.6) + '<text x="245" y="364" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="22" fill="$J0$">P</text>',
+    # 3 Sporty Zip-up: stand collar, zipper, side stripes
+    jacket_body() + p('M180 282 L180 300 Q200 310 220 300 L220 282 Q200 294 180 282 Z', '$J0$') + p('M200 300 L200 488', 'none', '#d9dde6', 4) + p('M200 300 L200 488', 'none', LINE, 1.2) +
+    '<rect x="196" y="300" width="8" height="12" rx="2" fill="#d9dde6" stroke="%s" stroke-width="1.4"/>' % LINE + both(p('M126 330 L130 470', 'none', '$S0$', 6)),
+    # 4 Formal Vest over a long-sleeved shirt
+    p(TORSO, '$S0$') + p('M150 296 L184 290 L200 340 L216 290 L250 296 L278 470 Q240 486 200 486 Q160 486 122 470 Z', 'url(#nvc)') +
+    BUTTONS(GOLD) + p('M200 340 L200 486', 'none', LINE, 1.8) + p('M150 410 h28 M222 410 h28', 'none', '$J1$', 3),
+    # 5 Casual Hoodie: hood behind the neck, kangaroo pocket, drawstrings
+    p('M150 286 Q200 252 250 286 Q236 300 200 304 Q164 300 150 286 Z', '$J1$') + jacket_body() + p('M150 420 Q200 410 250 420 L256 470 L144 470 Z', '$J1$') +
+    p('M188 300 L184 350 M212 300 L216 350', 'none', '#ffffff', 3) + '<circle cx="184" cy="352" r="3" fill="#fff" stroke="%s"/><circle cx="216" cy="352" r="3" fill="#fff" stroke="%s"/>' % (LINE, LINE)]
+SLEEVE_PATH = 'M118 318 Q98 332 97 384 L100 472 Q103 500 110 512 L138 512 Q134 470 136 430 L134 344 Z'
+def sleeve(fill, cuff, cuff_line=GOLD):
+    return both(p(SLEEVE_PATH, fill) + p('M124 340 Q112 400 116 500', 'none', '#ffffff', 2.5, ' opacity=".35"') +
+                p('M109 498 L139 498 L140 516 L109 516 Z', cuff) + p('M109 498 L139 498', 'none', cuff_line, 3))
+SLEEVES = [sleeve('url(#nvc)', '$S0$'), sleeve('url(#nvc)', GOLD, LINE), sleeve('$S1$', '$J0$', '$J1$'), sleeve('url(#nvc)', '$J1$', '$S0$'), sleeve('$S0$', '$S0$', '$S1$'), sleeve('url(#nvc)', '$J1$', '$J1$')]
+LEG_L = 'M120 470 L200 470 L199 604 C199 700 194 760 190 800 C192 842 188 882 186 912 L150 912 C146 860 146 806 148 772 C144 724 140 660 140 604 Z'
+LOWER = [
+    # 0 Pleated Skirt
+    p(SKIRT, '$K0$') + ''.join(p('M%d 474 L%d 606' % (a, b), 'none', '$K1$', 2) for a, b in ((152, 136), (176, 168), (200, 200), (224, 232), (248, 264))) + p('M106 592 Q200 612 294 592', 'none', GOLD, 4),
+    # 1 Short Racing Skirt with a side slit and gold band
+    p('M128 470 L272 470 L290 556 Q200 572 110 556 Z', '$K0$') + p('M110 546 Q200 562 290 546', 'none', GOLD, 4) + p('M262 470 L276 556', 'none', '$K1$', 3),
+    # 2 Sport Shorts
+    both(p('M124 470 L200 470 L200 528 L194 574 L120 566 Z', '$K0$') + p('M120 552 L196 560', 'none', '#ffffff', 4)),
+    # 3 Long Pants
+    both(p(LEG_L, '$K0$') + p('M170 620 L168 900', 'none', '$K1$', 2)),
+    # 4 Racing Trousers with a gold side stripe
+    both(p(LEG_L, '$K0$') + p('M146 610 L150 904', 'none', GOLD, 5) + p('M150 896 L188 896 L186 912 L150 912 Z', '$K1$'))]
+NECK = [p('M200 300 L176 288 L178 316 Z', '$RB$') + p('M200 300 L224 288 L222 316 Z', '$RB$') + p('M196 304 L186 340 L198 334 Z M204 304 L214 340 L202 334 Z', '$RB$') +
+        '<rect x="194" y="294" width="12" height="13" rx="3" fill="$RB$" stroke="%s" stroke-width="1.8"/>' % LINE,
+        p('M192 292 L208 292 L204 306 L196 306 Z', '$RB$') + p('M196 306 L204 306 L210 380 L200 394 L190 380 Z', '$RB$') + p('M193 330 L207 322', 'none', '$S0$', 2.4),
+        '']
+GLOVES = ['', both(p('M110 514 Q106 540 120 554 Q138 558 142 538 L141 512 Z', '$AC$') + p('M114 520 h24', 'none', LINE, 1.4))]
 
 
 def legs(L, k):
-    leg = p('M154 600 C148 660 146 724 151 772 C148 806 146 840 152 882 L157 922 L183 922 C186 882 191 842 188 800 C194 760 199 700 199 604 Z', TIGHTS)
-    leg += p('M158 770 Q170 778 184 770', 'none', TIGHTS_HI, 1.6)
-    leg += p('M170 640 Q166 760 171 900', 'none', TIGHTS_HI, 4, ' opacity=".7"')
-    leg += p('M151 916 L187 916 L191 948 Q168 960 139 955 Q135 942 151 930 Z', WHITE)
+    leg = p('M154 600 C148 660 146 724 151 772 C148 806 146 840 152 882 L157 922 L183 922 C186 882 191 842 188 800 C194 760 199 700 199 604 Z', '$T0$')
+    leg += p('M158 770 Q170 778 184 770', 'none', '$T1$', 1.6)
+    leg += p('M170 640 Q166 760 171 900', 'none', '$T1$', 4, ' opacity=".7"')
+    leg += p('M151 916 L187 916 L191 948 Q168 960 139 955 Q135 942 151 930 Z', '$SH$')
     leg += p('M140 952 Q168 963 192 949 L192 957 Q168 970 137 962 Z', '#9aa3b8')
     leg += p('M156 928 L186 926', 'none', GOLD, 3) + p('M154 938 L188 936', 'none', NAVY, 3)
     return both(leg)
@@ -182,7 +203,7 @@ TOK = dict(hair=('$H0$', '$H1$', '$H2$'), eye=('$E0$', '$E1$', '$E2$'), inner='$
 def template(style):
     L, k = dict(TOK, style=style), 'c'
     body = (defs(L, k) + '<g id="tail">' + tail(L, k) + '</g><g id="hair-back">' + back_hair(L, k) + '</g>' +
-            '<g id="legs">' + legs(L, k) + '</g><g id="uniform">' + uniform(L, k) + '<!--PAT--></g><g id="arms">' + arms(L, k) + '</g>' +
+            '<g id="legs">' + legs(L, k) + '</g><g id="lower"><!--LOW--></g><g id="upper">' + NECK_SKIN + '<!--UP--><!--PAT--><!--NECK--></g><g id="arms"><!--SLV-->' + HANDS + '<!--GLV--></g>' +
             '<g id="ears">' + ears(L, k) + '</g><g id="face">' + face(L, k) + '</g><g id="hair-front">' + front_hair(L, k) + '</g><!--ACC-->')
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="$VB$">%s</svg>' % body
 
@@ -195,20 +216,20 @@ def star_path(cx, cy, r, fill):
 
 # head accessories, same order as the engine's avatar.acc (0..6)
 ACC = ['',
-       p('M142 66 L112 44 L114 86 Z', '$RB$') + p('M142 66 L172 44 L170 86 Z', '$RB$') + '<circle cx="142" cy="66" r="7" fill="%s" stroke="%s" stroke-width="1.8"/>' % (GOLD, LINE),
+       p('M142 66 L112 44 L114 86 Z', '$AC$') + p('M142 66 L172 44 L170 86 Z', '$AC$') + '<circle cx="142" cy="66" r="7" fill="%s" stroke="%s" stroke-width="1.8"/>' % (GOLD, LINE),
        star_path(146, 120, 12, GOLD),
-       p('M172 62 C172 34 228 34 228 62 Z', '$RB$') + p('M200 62 L242 62 Q246 70 236 72 L200 70 Z', '$RB$') + p('M180 50 Q200 42 220 50', 'none', '#ffffff', 3, ' opacity=".6"'),
-       p('M128 100 Q200 78 272 100', 'none', LINE, 7) + p('M128 100 Q200 78 272 100', 'none', '$RB$', 4) +
+       p('M172 62 C172 34 228 34 228 62 Z', '$AC$') + p('M200 62 L242 62 Q246 70 236 72 L200 70 Z', '$AC$') + p('M180 50 Q200 42 220 50', 'none', '#ffffff', 3, ' opacity=".6"'),
+       p('M128 100 Q200 78 272 100', 'none', LINE, 7) + p('M128 100 Q200 78 272 100', 'none', '$AC$', 4) +
        '<ellipse cx="176" cy="90" rx="17" ry="11" fill="#9fe0ff" stroke="%s" stroke-width="2.4"/><ellipse cx="224" cy="90" rx="17" ry="11" fill="#9fe0ff" stroke="%s" stroke-width="2.4"/>' % (LINE, LINE) +
        p('M166 86 L174 82 M214 86 L222 82', 'none', '#ffffff', 2.5),
        ''.join('<circle cx="%d" cy="%d" r="7.5" fill="#ffb3cf" stroke="%s" stroke-width="1.6"/>' % (140 + dx, 104 + dy, LINE) for dx, dy in ((0, -9), (9, -3), (6, 8), (-6, 8), (-9, -3))) +
        '<circle cx="140" cy="104" r="4.5" fill="%s" stroke="%s" stroke-width="1.4"/>' % (GOLD, LINE),
-       p('M176 62 L184 42 L192 56 L200 34 L208 56 L216 42 L224 62 Q200 56 176 62 Z', GOLD, LINE, 2) + '<circle cx="200" cy="54" r="4.5" fill="$RB$" stroke="%s" stroke-width="1.4"/>' % LINE]
-# uniform motif, same order as avatar.pattern (0..3): plain, sash, skirt trim, star badge
+       p('M176 62 L184 42 L192 56 L200 34 L208 56 L216 42 L224 62 Q200 56 176 62 Z', GOLD, LINE, 2) + '<circle cx="200" cy="54" r="4.5" fill="$AC$" stroke="%s" stroke-width="1.4"/>' % LINE]
+# uniform motif, same order as avatar.pattern (0..3): racing accessories: none, sash, armband, star badge
 PAT = ['',
-       p('M226 300 L244 306 L162 478 L144 472 Z', '$RB$', LINE, 1.8),
-       p('M104 584 Q200 604 296 584 L298 596 Q200 616 102 596 Z', '$RB$', LINE, 1.6),
-       star_path(160, 352, 13, '$RB$')]
+       p('M226 300 L244 306 L162 478 L144 472 Z', '$AC$', LINE, 1.8),
+       both(p('M99 404 L135 398 L136 416 L100 422 Z', '$AC$', LINE, 1.6)),
+       star_path(160, 352, 13, '$AC$')]
 
 
 # ---------- background: academy on race day ----------
@@ -348,14 +369,14 @@ def sprite(L, num, pose):
     h = L['hair']
     hip, sh = (110, 150), (126, 96)
     def leg(cls, a, k, dark):
-        f = TIGHTS if not dark else '#16152a'
+        f = '$T0$' if not dark else '$T1$'
         rot = '' if pose == 'run' else ' transform="rotate(%d)"' % a  # CSS transform-origin supplies the hip
         krot = '' if pose == 'run' else ' transform="rotate(%d)"' % k
         return ('<g class="%s"%s>' % (cls, rot) + p('M101 148 L123 148 L120 198 L104 198 Z', f) +
                 '<g class="%sk"%s>' % (cls, krot) + p('M105 194 L119 194 L117 236 L105 236 Z', f) +
                 p('M100 232 L126 232 Q134 240 128 248 L100 248 Z', WHITE if not dark else '#c9d1e0') + p('M104 240 L128 240', 'none', GOLD, 2.5) + '</g></g>')
     def arm(cls, a, e, dark):
-        f = NAVY if not dark else '#12224f'
+        f = '$J0$' if not dark else '$J1$'
         rot = '' if pose == 'run' else ' transform="rotate(%d)"' % a
         erot = '' if pose == 'run' else ' transform="rotate(%d)"' % e
         return ('<g class="%s"%s>' % (cls, rot) + p('M118 92 L134 92 L132 130 L120 130 Z', f) +
@@ -364,13 +385,21 @@ def sprite(L, num, pose):
     stance = {'run': (0, 0, 0, 0, 0, 0, 0, 0),
               # still frames of the run cycle for the projector canvas (canvas cannot play SVG animation)
               'r0': (-38, 10, 34, 15, 40, -20, -45, -20), 'r1': (-2, 70, -2, 0, -2, -20, -2, -20),
-              'r2': (34, 15, -38, 10, -45, -20, 40, -20), 'r3': (-2, 0, -2, 70, -2, -20, -2, -20), 'stumble': (-50, 60, 40, 30, -100, -20, -70, 30), 'win': (6, 0, -6, 0, -95, -50, -200, 0)}[pose]
+              'r2': (34, 15, -38, 10, -45, -20, 40, -20), 'r3': (-2, 0, -2, 70, -2, -20, -2, -20), 'stumble': (-50, 60, 40, 30, -100, -20, -70, 30), 'win': (6, 0, -6, 0, -95, -50, -200, 0)}
+    KEYS = [stance[k] for k in ('r0', 'r1', 'r2', 'r3')]
+    for i in range(8):  # odd frames sit halfway between two key stances
+        a_, b_ = KEYS[i // 2], KEYS[(i // 2 + 1) % 4]
+        stance['f%d' % i] = a_ if i % 2 == 0 else tuple(round((x + y) / 2) for x, y in zip(a_, b_))
+    stance = stance[pose]
     la, lk, lb, lbk, aa, ae, ab, abe = stance
+    import math
+    ph = int(pose[1]) * math.pi / 4 if pose[0] == 'f' else 0  # phase of the 8-frame run cycle
+    sway = lambda amp, off=0: round(amp * math.sin(ph + off), 1) if pose[0] == 'f' else 0
     body_rot = {'stumble': 22, 'win': -3}.get(pose, 8)
-    head = ('<circle cx="148" cy="58" r="25" fill="%s" stroke="%s" stroke-width="2.2"/>' % (SKIN, LINE) +
-            p('M120 60 C104 44 96 62 66 58 C88 52 92 36 118 34 Z', 'url(#hg)') +                       # ponytail streaming back
+    head = ('<g transform="rotate(%s 120 48)">' % sway(9) + p('M120 60 C104 44 96 62 66 58 C88 52 92 36 118 34 Z', 'url(#hg)') + '</g>' +  # ponytail streaming back
+            '<circle cx="148" cy="58" r="25" fill="%s" stroke="%s" stroke-width="2.2"/>' % (SKIN, LINE) +
             p('M122 72 C114 40 132 26 152 28 C170 28 178 40 176 52 L166 46 L162 58 L154 44 L146 56 L138 42 L132 60 Z', 'url(#hg)') +
-            p('M130 34 C122 18 120 4 126 -6 C136 6 144 20 146 30 Z', 'url(#hg)') + p('M132 28 C128 18 127 8 129 2 C136 12 140 20 141 26 Z', L['inner'], 'none'))
+            '<g transform="rotate(%s 136 32)">' % sway(7, 1.2) + p('M130 34 C122 18 120 4 126 -6 C136 6 144 20 146 30 Z', 'url(#hg)') + p('M132 28 C128 18 127 8 129 2 C136 12 140 20 141 26 Z', L['inner'], 'none') + '</g>')
     if pose == 'stumble':
         head += p('M156 56 L166 62 M166 56 L156 62', 'none', LINE, 2.6) + p('M158 78 Q164 74 170 78', 'none', LINE, 2)
         head += ''.join(spark(x, y, 6, '#ffe38a') for x, y in ((128, 12), (160, 6), (178, 22)))
@@ -380,12 +409,12 @@ def sprite(L, num, pose):
         head += p('M162 74 Q168 80 172 73', '#c4506a' if pose == 'win' else 'none', LINE, 1.8)
     if L['blaze']:
         head += p('M150 28 L148 46 L156 52 L158 30 Z', '#fff', LINE, 1.4)
-    torso = (p('M112 90 Q130 82 142 92 L140 150 Q122 160 100 152 L104 100 Z', NAVY) +
+    torso = (p('M112 90 Q130 82 142 92 L140 150 Q122 160 100 152 L104 100 Z', '$J0$') +
              p('M112 90 Q130 82 142 92', 'none', GOLD, 3) + p('M100 146 Q122 156 140 146', 'none', GOLD, 3) +
              '<rect x="114" y="104" width="24" height="24" rx="4" fill="#fff" stroke="%s" stroke-width="2"/>' % LINE +
              '<text x="126" y="122" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="17" fill="%s">%s</text>' % (L['ribbon'], num) +
-             p('M98 150 L142 150 L144 170 L98 172 Z', NAVY_SH))
-    tail = p('M100 156 C72 150 52 168 30 162 C50 176 74 178 102 168 Z', 'url(#hg)')
+             p('M98 150 L142 150 L144 170 L98 172 Z', '$K0$'))
+    tail = '<g transform="rotate(%s 100 160)">' % sway(12, 0.6) + p('M100 156 C72 150 52 168 30 162 C50 176 74 178 102 168 Z', 'url(#hg)') + '</g>'
     css = ('<style>.legA,.legB,.armA,.armB,.legAk,.legBk,.body{transform-box:view-box}'
            '.legA,.legB{transform-origin:110px 150px}.legAk,.legBk{transform-origin:112px 196px}.armA,.armB{transform-origin:126px 96px}.armAk,.armBk{transform-origin:126px 128px}'
            '.run .legA{animation:sw .5s linear infinite}.run .legB{animation:sw .5s linear infinite;animation-delay:-.25s}'
@@ -399,32 +428,41 @@ def sprite(L, num, pose):
            '@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>')
     d = ('<defs><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>'
          '<linearGradient id="eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient></defs>') % (h[2], h[1], L['eye'][0], L['eye'][2])
-    lean = ' transform="rotate(%d 110 200)"' % body_rot
+    lean = ' transform="translate(0 %s) rotate(%d 110 200)"' % (-abs(sway(5)), body_rot)  # body rises twice per cycle, feet stay on the shadow
     inner = ('<g%s><g class="body">' % lean + tail + leg('legB', lb, lbk, True) + arm('armB', ab, abe, True) + torso + leg('legA', la, lk, False) +
              (arm('armA', aa, ae, False) + head if pose == 'win' else head + arm('armA', aa, ae, False)) + '</g></g>')  # win: raised fist sits behind the head
     extra = ''
     if pose == 'win':
         extra = spark(40, 40, 10) + spark(210, 60, 8) + spark(190, 16, 6)
-    if pose in ('run', 'r0', 'r2'):
+    if pose in ('run', 'r0', 'r2', 'f0', 'f4'):
         extra = p('M20 120 L60 120 M10 140 L48 140 M24 160 L58 160', 'none', '#ffffff', 4, ' opacity=".8"')
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -12 240 272" width="240" height="272" class="%s">' % pose + (css if pose == 'run' else '') + d +
             '<ellipse cx="116" cy="252" rx="46" ry="7" fill="#111d20" opacity=".18"/>' + extra + inner + '</svg>')
 
 
 def write(name, svg):
-    with open(os.path.join(OUT, name), 'w') as f:
-        f.write(svg)
+    save_art({name[:-4]: svg})
+
+def save_art(items):  # merge into public/art.json (one file instead of one SVG per image)
+    path = os.path.normpath(os.path.join(OUT, '..', 'art.json'))
+    b = json.load(open(path)) if os.path.exists(path) else {}
+    b.update(items)
+    json.dump(b, open(path, 'w'), ensure_ascii=False, sort_keys=True, indent=0)
+
 
 
 if __name__ == '__main__':
     import json, xml.dom.minidom
-    art = {'body': {st: template(st) for st in ('long', 'bob', 'pony', 'twin')}, 'acc': ACC, 'pat': PAT,
-           'sprite': {ps: sprite(dict(TOK, style='pony'), '$NUM$', ps) for ps in ('run', 'r0', 'r1', 'r2', 'r3', 'stumble', 'win')}}
+    art = {'body': {st: template(st) for st in ('long', 'bob', 'pony', 'twin')}, 'acc': ACC, 'pat': PAT, 'up': UPPER, 'slv': SLEEVES, 'low': LOWER, 'neck': NECK, 'glv': GLOVES,
+           'sprite': {ps: sprite(dict(TOK, style='pony'), '$NUM$', ps) for ps in ('run', 'r0', 'r1', 'r2', 'r3', 'stumble', 'win') + tuple('f%d' % i for i in range(8))}}
     for st, t in art['body'].items():  # every combination must still be valid SVG
         for a in ACC:
             for pt in PAT:
-                xml.dom.minidom.parseString(t.replace('<!--ACC-->', a).replace('<!--PAT-->', pt))
-    with open(os.path.join(OUT, '..', 'chara-art.js'), 'w') as f:
+                xml.dom.minidom.parseString(t.replace('<!--ACC-->', a).replace('<!--PAT-->', pt).replace('<!--UP-->', UPPER[0]).replace('<!--LOW-->', LOWER[0]))
+        for i, u in enumerate(UPPER):
+            for lo in LOWER:
+                xml.dom.minidom.parseString(t.replace('<!--UP-->', u).replace('<!--SLV-->', SLEEVES[i]).replace('<!--LOW-->', lo).replace('<!--NECK-->', NECK[1]).replace('<!--GLV-->', GLOVES[1]))
+    with open(os.path.normpath(os.path.join(OUT, '..', 'chara-art.js')), 'w') as f:
         f.write('// Generated by tools/gen_anime.py. Do not edit by hand.\nwindow.PDCHAR_ART = ' + json.dumps(art, ensure_ascii=False, separators=(',', ':')) + ';\n')
     write('bg-academy.svg', academy())
     for k, (_, svg) in list(CARDS.items()) + list(ITEMS.items()):

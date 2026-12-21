@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Generate PRIORITY DERBY card art (flat, soft outline, one or two objects per image).
 
-Run: python3 tools/gen_art.py   -> writes public/art/*.svg
+Run: python3 tools/gen_art.py   -> writes public/art.json (served as /art/<name>.svg)
 Style contract: viewBox 160x120 (4:3), transparent background, ink #3a2a35 outline 2.6px (same ink as the
 anime character art), soft white glow behind the object, one soft ground shadow, no text or numbers inside.
 m1, k2, w1, w2, speed_boost, guardian_charm and banana_peel are drawn by tools/gen_anime.py instead.
 """
-import os
+import json, os
 
 OUT = os.path.join(os.path.dirname(__file__), '..', 'public', 'art')
 K = '#3a2a35'
@@ -180,18 +180,92 @@ A['second_wind'] = svg('<path d="M24 44 h70 q16 0 16 -14 q0 -12 -12 -12 q-10 0 -
 A['guardian_sig'] = svg('<path d="M80 22 L110 32 Q110 78 80 98 Q50 78 50 32 Z" fill="' + C['green'] + '"/>'
                         '<path d="M66 58 l10 10 l18 -20" fill="none" stroke="#fff" stroke-width="7"/>'
                         '<path d="M122 36 q12 24 0 48 M132 26 q20 34 0 68 M38 36 q-12 24 0 48 M28 26 q-20 34 0 68" fill="none" stroke="' + C['teal'] + '" stroke-width="4"/>')
+# ---------------- Scenario-bank card art (ic_<icon>): one illustrated picture per card kind, same ink and glow ----------------
+W = '#fff'
+def f(c): return C[c] if c in C else c
+IC = {
+ 'doc': '<path d="M50 14 h44 l20 20 v72 h-64 Z" fill="#fff"/><path d="M94 14 v20 h20" fill="' + C['grey'] + '"/><path d="M60 50 h42 M60 64 h42 M60 78 h28" stroke="' + C['grey'] + '" stroke-width="5"/>'
+        '<g transform="rotate(35 112 84)"><rect x="106" y="56" width="12" height="44" rx="3" fill="' + C['pink'] + '"/><path d="M106 100 l6 12 l6 -12 Z" fill="' + C['sand'] + '"/></g>',
+ 'star': star(80, 60, 40, C['gold']) + star(80, 60, 20, C['yellow']) + star(130, 26, 7, C['yellow']) + star(30, 86, 6, C['yellow']) + '<path d="M66 44 l6 -8" ' + HI + '/>',
+ 'camera': '<rect x="66" y="26" width="26" height="12" rx="3" fill="' + C['grey'] + '"/><rect x="34" y="34" width="92" height="62" rx="10" fill="' + C['blue'] + '"/>'
+        '<circle cx="80" cy="65" r="22" fill="#fff"/><circle cx="80" cy="65" r="12" fill="' + K + '"/><circle cx="76" cy="61" r="4" fill="#fff" stroke="none"/><rect x="108" y="42" width="10" height="7" rx="2" fill="' + C['yellow'] + '"/>',
+ 'truck': '<rect x="22" y="38" width="72" height="50" rx="5" fill="' + C['orange'] + '"/><path d="M94 52 h24 l18 20 v16 h-42 Z" fill="' + C['yellow'] + '"/><path d="M100 58 h16 l10 12 h-26 Z" fill="' + C['cyan'] + '"/>'
+        '<circle cx="46" cy="92" r="11" fill="' + K + '"/><circle cx="46" cy="92" r="4" fill="#fff"/><circle cx="114" cy="92" r="11" fill="' + K + '"/><circle cx="114" cy="92" r="4" fill="#fff"/><path d="M34 54 h46" ' + HI + '/>',
+ 'phone': '<rect x="56" y="12" width="48" height="96" rx="10" fill="' + K + '"/><rect x="62" y="22" width="36" height="72" rx="3" fill="#fff" stroke="none"/>'
+        + ''.join('<rect x="%d" y="%d" width="13" height="13" rx="3" fill="%s"/>' % (66 + 16 * (k % 2), 28 + 16 * (k // 2), [C['pink'], C['cyan'], C['gold'], C['green'], C['purple'], C['orange']][k]) for k in range(6)) + '<circle cx="80" cy="101" r="3" fill="#fff" stroke="none"/>',
+ 'light': '<path d="M80 16 q30 0 30 30 q0 16 -14 28 v12 h-32 v-12 q-14 -12 -14 -28 q0 -30 30 -30 Z" fill="' + C['yellow'] + '"/><rect x="64" y="86" width="32" height="16" rx="4" fill="' + C['grey'] + '"/>'
+        '<path d="M72 106 h16" stroke-width="5"/><path d="M70 40 q0 -10 10 -12" ' + HI + '/><path d="M36 40 l-12 -6 M124 40 l12 -6 M40 66 h-14 M120 66 h14 M80 6 v-2" fill="none" stroke="' + C['gold'] + '" stroke-width="4"/>',
+ 'gear': ''.join('<rect x="73" y="16" width="14" height="18" rx="3" fill="' + C['grey'] + '" transform="rotate(%d 80 60)"/>' % a for a in range(0, 360, 45)) + '<circle cx="80" cy="60" r="30" fill="' + C['grey'] + '"/><circle cx="80" cy="60" r="12" fill="#fff"/>'
+        + ''.join('<rect x="119" y="72" width="8" height="10" rx="2" fill="' + C['teal'] + '" transform="rotate(%d 123 92)"/>' % a for a in range(0, 360, 60)) + '<circle cx="123" cy="92" r="14" fill="' + C['teal'] + '"/><circle cx="123" cy="92" r="5" fill="#fff"/>',
+ 'users': person('happy', C['brown'], C['teal']).replace('cx="66"', 'cx="56"') + '<g transform="translate(46 6)">' + person('happy', C['gold'], C['pink']) + '</g>',
+ 'music': '<ellipse cx="52" cy="88" rx="13" ry="10" fill="' + C['green'] + '"/><path d="M64 86 V30 l50 -12 v58" fill="none" stroke-width="5"/><ellipse cx="102" cy="78" rx="13" ry="10" fill="' + C['green'] + '"/>'
+        '<path d="M64 42 l50 -12" fill="none" stroke-width="9"/>' + star(132, 30, 6, C['yellow']) + star(30, 40, 5, C['pink']),
+ 'megaphone': '<path d="M40 52 L100 24 V98 L40 70 Z" fill="' + C['pink'] + '"/><rect x="26" y="50" width="16" height="22" rx="4" fill="' + C['purple'] + '"/><ellipse cx="100" cy="61" rx="8" ry="37" fill="#fff"/>'
+        '<path d="M54 72 l-4 24 h12 l2 -20" fill="' + C['purple'] + '"/><path d="M118 44 q10 17 0 34 M130 34 q18 27 0 54" fill="none" stroke="' + C['orange'] + '" stroke-width="5"/>',
+ 'cup': '<ellipse cx="78" cy="102" rx="44" ry="8" fill="' + C['grey'] + '"/><path d="M44 46 h68 v26 q0 26 -34 26 q-34 0 -34 -26 Z" fill="#fff"/><path d="M112 54 q20 0 18 14 q-2 12 -20 10" fill="none" stroke-width="6"/>'
+        '<ellipse cx="78" cy="46" rx="34" ry="7" fill="' + C['brown'] + '"/><path d="M70 46 q4 -4 8 0 q4 4 8 0" fill="none" stroke="#fff" stroke-width="2"/>'
+        '<path d="M62 32 q-6 -8 0 -16 M78 30 q-6 -8 0 -18 M94 32 q-6 -8 0 -16" fill="none" stroke="' + C['grey'] + '" stroke-width="4"/>',
+ 'map': '<path d="M28 30 L58 22 L100 30 L132 22 V94 L100 102 L58 94 L28 102 Z" fill="' + C['mint'] + '"/><path d="M58 22 V94 M100 30 V102" fill="none"/>'
+        '<path d="M34 80 Q60 60 80 72 T126 50" fill="none" stroke="#fff" stroke-width="7"/><path d="M98 66 q-16 -18 -16 -28 a16 16 0 0 1 32 0 q0 10 -16 28 Z" fill="' + C['red'] + '"/><circle cx="98" cy="38" r="6" fill="#fff"/>',
+ 'lock': '<path d="M58 52 v-14 q0 -22 22 -22 q22 0 22 22 v14" fill="none" stroke="' + C['grey'] + '" stroke-width="10"/><path d="M58 52 v-14 q0 -22 22 -22 q22 0 22 22 v14" fill="none" stroke="' + K + '" stroke-width="2.6"/>'
+        '<rect x="44" y="50" width="72" height="56" rx="10" fill="' + C['gold'] + '"/><circle cx="80" cy="72" r="8" fill="' + K + '"/><path d="M80 76 v14" stroke-width="6"/><path d="M54 60 v18" ' + HI + '/>',
+ 'home': '<path d="M30 60 L80 20 L130 60" fill="' + C['red'] + '"/><rect x="40" y="58" width="80" height="48" fill="#fff"/><path d="M30 60 L80 20 L130 60 Z" fill="' + C['red'] + '"/>'
+        '<rect x="70" y="76" width="20" height="30" fill="' + C['brown'] + '"/><rect x="48" y="68" width="16" height="16" fill="' + C['cyan'] + '"/><rect x="96" y="68" width="16" height="16" fill="' + C['cyan'] + '"/>',
+ 'db': ''.join('<ellipse cx="80" cy="%d" rx="40" ry="11" fill="%s"/><path d="M40 %d v20 q0 11 40 11 q40 0 40 -11 v-20" fill="%s"/><ellipse cx="80" cy="%d" rx="40" ry="11" fill="%s"/>' % (y + 20, C['teal'], y, C['teal'], y, C['cyan']) for y in (76, 52, 28))
+        + '<circle cx="54" cy="94" r="3" fill="#fff" stroke="none"/><circle cx="54" cy="70" r="3" fill="#fff" stroke="none"/><circle cx="54" cy="46" r="3" fill="#fff" stroke="none"/>',
+ 'card': '<g transform="rotate(-8 80 60)"><rect x="28" y="30" width="104" height="66" rx="10" fill="' + C['purple'] + '"/><rect x="28" y="44" width="104" height="12" fill="' + K + '"/>'
+        '<rect x="40" y="64" width="20" height="16" rx="3" fill="' + C['gold'] + '"/><path d="M70 74 h44 M70 84 h28" stroke="#fff" stroke-width="5"/></g>' + star(136, 24, 6, C['yellow']),
+ 'box': '<path d="M30 44 L80 26 L130 44 V92 L80 110 L30 92 Z" fill="' + C['sand'] + '"/><path d="M30 44 L80 62 L130 44 M80 62 V110" fill="none"/><path d="M55 35 L105 53 V68" fill="none" stroke="' + C['brown'] + '" stroke-width="6"/>'
+        '<path d="M55 35 L105 53" fill="none"/>',
+ 'bolt': '<path d="M88 10 L46 68 H76 L66 110 L116 46 H86 L100 10 Z" fill="' + C['yellow'] + '"/><path d="M84 22 L66 48" ' + HI + '/>' + star(36, 30, 6, C['gold']) + star(126, 90, 6, C['gold']),
+ 'plug': '<path d="M80 86 q0 26 30 26 h30" fill="none" stroke="' + K + '" stroke-width="5"/><rect x="58" y="14" width="8" height="24" rx="3" fill="' + C['grey'] + '"/><rect x="94" y="14" width="8" height="24" rx="3" fill="' + C['grey'] + '"/>'
+        '<path d="M46 36 h68 v18 q0 32 -34 32 q-34 0 -34 -32 Z" fill="' + C['orange'] + '"/><path d="M60 46 v12" ' + HI + '/>',
+ 'chat': '<path d="M24 24 h76 q10 0 10 10 v34 q0 10 -10 10 h-46 l-16 14 v-14 h-14 q-10 0 -10 -10 v-34 q0 -10 10 -10 Z" fill="' + C['cyan'] + '"/>'
+        '<path d="M72 58 h56 q8 0 8 8 v24 q0 8 -8 8 h-8 v12 l-14 -12 h-34 q-8 0 -8 -8 v-24 q0 -8 8 -8 Z" fill="' + C['rose'] + '"/>' + ''.join('<circle cx="%d" cy="78" r="4" fill="#fff" stroke="none"/>' % x for x in (88, 102, 116)),
+ 'calendar': '<rect x="30" y="22" width="100" height="84" rx="10" fill="#fff"/><path d="M30 32 q0 -10 10 -10 h80 q10 0 10 10 v14 h-100 Z" fill="' + C['red'] + '"/><path d="M54 14 v16 M106 14 v16" stroke-width="5"/>'
+        + ''.join('<rect x="%d" y="%d" width="14" height="12" rx="2" fill="%s" stroke="none"/>' % (42 + 22 * (k % 4), 56 + 20 * (k // 4), C['grey']) for k in range(8)) + '<path d="M88 74 l8 8 l18 -18" fill="none" stroke="' + C['green'] + '" stroke-width="6"/>',
+ 'bell': '<path d="M80 18 q-30 0 -30 36 v20 l-10 14 h80 l-10 -14 v-20 q0 -36 -30 -36 Z" fill="' + C['gold'] + '"/><circle cx="80" cy="96" r="9" fill="' + C['brown'] + '"/><circle cx="80" cy="16" r="5" fill="' + C['gold'] + '"/>'
+        '<path d="M62 40 q4 -10 12 -12" ' + HI + '/><path d="M28 40 q-8 14 0 28 M132 40 q8 14 0 28" fill="none" stroke="' + C['pink'] + '" stroke-width="4"/>',
+ 'wrench': '<path d="M50 104 l42 -42 a20 20 0 0 1 22 -30 l-12 12 l4 10 l10 4 l12 -12 a20 20 0 0 1 -30 22 l-42 42 a8 8 0 0 1 -6 -6 Z" fill="' + C['grey'] + '"/>'
+        '<circle cx="46" cy="44" r="16" fill="' + C['gold'] + '"/><circle cx="46" cy="44" r="6" fill="#fff"/>',
+ 'wifi': '<rect x="40" y="76" width="80" height="26" rx="8" fill="' + C['purple'] + '"/><circle cx="56" cy="89" r="4" fill="' + C['green'] + '" stroke="none"/><circle cx="70" cy="89" r="4" fill="' + C['green'] + '" stroke="none"/>'
+        '<path d="M100 76 v-16" stroke-width="5"/><path d="M50 46 q30 -30 60 0 M60 56 q20 -18 40 0 M70 66 q10 -8 20 0" fill="none" stroke="' + C['teal'] + '" stroke-width="6"/>',
+ 'ticket': '<g transform="rotate(-10 80 60)"><path d="M24 36 h112 v16 a8 8 0 0 0 0 16 v16 h-112 v-16 a8 8 0 0 0 0 -16 Z" fill="' + C['pink'] + '"/><path d="M104 36 v48" stroke="#fff" stroke-width="3" stroke-dasharray="4 5"/>'
+        + star(64, 60, 12, C['yellow']) + '</g>',
+ 'shield': '<path d="M80 12 L120 24 Q120 80 80 104 Q40 80 40 24 Z" fill="' + C['blue'] + '"/><path d="M62 58 l12 12 l24 -26" fill="none" stroke="#fff" stroke-width="8"/><path d="M52 32 v24" ' + HI + '/>',
+ 'leaf': '<path d="M80 16 q30 40 30 60 a30 30 0 0 1 -60 0 q0 -20 30 -60 Z" fill="' + C['cyan'] + '"/><path d="M66 72 q0 14 12 18" ' + HI + '/>'
+        '<path d="M112 98 q-2 -26 24 -34 q4 26 -24 34 Z" fill="' + C['green'] + '"/><path d="M112 98 l14 -20" fill="none"/>',
+ 'heart': '<path d="M80 102 q-46 -28 -42 -56 q4 -22 24 -20 q12 2 18 14 q6 -12 18 -14 q20 -2 24 20 q4 28 -42 56 Z" fill="' + C['rose'] + '"/><path d="M56 40 q4 -8 12 -8" ' + HI + '/>' + star(128, 28, 7, C['yellow']) + star(30, 84, 5, C['yellow']),
+ 'clock': '<circle cx="52" cy="26" r="12" fill="' + C['red'] + '"/><circle cx="108" cy="26" r="12" fill="' + C['red'] + '"/><circle cx="80" cy="64" r="40" fill="#fff"/><circle cx="80" cy="64" r="40" fill="none" stroke="' + C['red'] + '" stroke-width="6"/>'
+        '<path d="M80 64 V40 M80 64 l16 10" stroke-width="5"/><circle cx="80" cy="64" r="4" fill="' + K + '"/><path d="M56 104 l-8 8 M104 104 l8 8" stroke-width="5"/>',
+ 'chart': '<rect x="30" y="18" width="100" height="86" rx="8" fill="#fff"/><rect x="44" y="70" width="16" height="24" fill="' + C['cyan'] + '"/><rect x="68" y="54" width="16" height="40" fill="' + C['gold'] + '"/><rect x="92" y="38" width="16" height="56" fill="' + C['pink'] + '"/>'
+        '<path d="M40 60 L64 44 L84 50 L118 26" fill="none" stroke="' + C['green'] + '" stroke-width="5"/><path d="M106 24 h12 v12" fill="none" stroke="' + C['green'] + '" stroke-width="5"/>',
+ 'cart': '<path d="M18 26 h18 l14 56 h66 l12 -40 h-84" fill="none" stroke-width="6"/><path d="M42 42 h86 l-12 40 h-66 Z" fill="' + C['cyan'] + '"/>'
+        '<rect x="56" y="22" width="18" height="22" rx="3" fill="' + C['orange'] + '"/><rect x="78" y="28" width="22" height="16" rx="3" fill="' + C['green'] + '"/><circle cx="58" cy="98" r="9" fill="' + K + '"/><circle cx="106" cy="98" r="9" fill="' + K + '"/>',
+}
+for k, v in IC.items():
+    A['ic_' + k] = svg(v, shadow=k not in ('users',))
 # fallback for host-made cards: clearly a generic card symbol, not a fake picture
 A['default'] = svg('<rect x="48" y="16" width="64" height="88" rx="8" fill="#fff"/><path d="M60 36 h40 M60 50 h40 M60 64 h28" stroke="' + C['grey'] + '" stroke-width="5"/>'
                    + star(98, 86, 9, C['gold']))
 
+
+def save_art(items):  # merge into public/art.json (one file instead of one SVG per image)
+    path = os.path.normpath(os.path.join(OUT, '..', 'art.json'))
+    b = json.load(open(path)) if os.path.exists(path) else {}
+    b.update(items)
+    json.dump(b, open(path, 'w'), ensure_ascii=False, sort_keys=True, indent=0)
+
+
 ANIME_OWNED = {'m1', 'k2', 'w1', 'w2', 'speed_boost', 'guardian_charm', 'banana_peel'}
 
 if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True)
     import xml.dom.minidom
+    out = {}
     for k, v in A.items():
         if k in ANIME_OWNED:
             continue
         xml.dom.minidom.parseString(v)  # fail loudly on malformed SVG
-        open(os.path.join(OUT, k + '.svg'), 'w').write(v)
-    print('wrote', len(A), 'images to', os.path.normpath(OUT))
+        out[k] = v
+    save_art(out)
+    print('wrote', len(out), 'images to public/art.json')

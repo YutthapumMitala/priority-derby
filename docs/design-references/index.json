@@ -1,0 +1,82 @@
+[
+ {
+  "file": "ref-01-ui-resource-sheet.png",
+  "name": "Ui Resource Sheet",
+  "category": "Icons",
+  "description": "แผ่นรวมชิ้นส่วน UI แนวเกมมือถือ: ไอคอนกลม ปุ่มสีสด กรอบแผง และป้ายชื่อแบบริบบิ้น",
+  "target": "Player UI ทุกหน้า",
+  "notes": "ดูความหนาเส้นขอบ ปุ่มนูนมีเงาล่าง และการใช้สีสดบนพื้นครีม"
+ },
+ {
+  "file": "ref-02-quest-card-grid.png",
+  "name": "Quest Card Grid",
+  "category": "Player UI",
+  "description": "รายการเควสต์เป็นตารางการ์ด 3 คอลัมน์ ตัวละครในกรอบ และปุ่ม PLAY สีเขียวใต้การ์ด",
+  "target": "การ์ด Requirement / ร้านค้า",
+  "notes": "ตาราง 3 คอลัมน์อ่านง่ายบนมือถือ ปุ่มหลักเด่นใต้การ์ดแต่ละใบ"
+ },
+ {
+  "file": "ref-03-outfit-change.png",
+  "name": "Outfit Change",
+  "category": "Outfit Design",
+  "description": "หน้าเปลี่ยนชุดตัวละครแนวอนิเมะ ตัวละครเต็มตัวด้านบน แถบเลือกชุดเป็นภาพย่อด้านล่าง",
+  "target": "หน้าแต่งชุด (Part H)",
+  "notes": "ตัวอย่างใหญ่ตรึงด้านบน ตัวเลือกเป็นภาพย่อ ปุ่มยืนยันสีเขียวกลางล่าง"
+ },
+ {
+  "file": "ref-04-question-panel.png",
+  "name": "Question Panel",
+  "category": "Game Activities",
+  "description": "ตัวละครอนิเมะด้านซ้ายกับแผงคำถามแบบเลือกตอบด้านขวาบนพื้นหลังเบลอ",
+  "target": "หน้าสถานการณ์และคำถาม",
+  "notes": "แผงคำตอบโปร่งแสงเรียงแนวตั้ง ตัวละครทำหน้าที่ผู้บรรยาย"
+ },
+ {
+  "file": "ref-05-training-home.png",
+  "name": "Training Home",
+  "category": "Character Design",
+  "description": "หน้าฝึกซ้อมแนวสาวม้า ตัวละครเต็มจอ แถบค่าพลังและปุ่มกลมด้านล่าง",
+  "target": "ห้องรอผู้เล่น / Racer Lobby",
+  "notes": "ตัวละครเป็นศูนย์กลางจอ ปุ่มกลมขนาดใหญ่ในระยะนิ้วโป้ง"
+ },
+ {
+  "file": "ref-06-icon-tiers.png",
+  "name": "Icon Tiers",
+  "category": "Icons",
+  "description": "แผ่นอธิบายไอคอน Lobby และกรอบไอคอนสมบัติหลายระดับ (ธรรมดาถึงหายาก)",
+  "target": "ไอเทมร้านค้าและ Ultimate",
+  "notes": "กรอบไอคอนเปลี่ยนสีตามระดับ ใช้แยกไอเทมทั่วไปกับ Ultimate"
+ },
+ {
+  "file": "ref-07-deck-toggles.png",
+  "name": "Deck Toggles",
+  "category": "Player UI",
+  "description": "หน้าเลือกชุดการ์ดเป็นการ์ดสี่เหลี่ยม 2 คอลัมน์ มีไอคอนกลางและสวิตช์เปิดปิด",
+  "target": "หน้าเลือกเกณฑ์ / Host ตั้งค่า",
+  "notes": "การ์ดใหญ่ไอคอนเดียว สถานะเลือกชัดด้วยแถบสีด้านล่าง"
+ },
+ {
+  "file": "ref-08-card-sort.png",
+  "name": "Card Sort",
+  "category": "Game Activities",
+  "description": "เกมเรียงการ์ดสีเป็นกอง แตะเพื่อย้าย มีเครื่องหมายถูกเมื่อเรียงสำเร็จ",
+  "target": "MoSCoW / WSJF ลากวาง",
+  "notes": "การตอบสนองทันทีเมื่อวางถูก ช่องวางเห็นชัดเป็นคอลัมน์"
+ },
+ {
+  "file": "ref-09-training-status.png",
+  "name": "Training Status",
+  "category": "Character Design",
+  "description": "หน้าสถานะการฝึกแนวสาวม้า ตัวละครสองคน แถบเป้าหมายด้านบน และเมนูกลมด้านล่าง",
+  "target": "Racer Lobby / ห้องรอ",
+  "notes": "แถบเป้าหมายด้านบนบอกสถานะสั้น ๆ"
+ },
+ {
+  "file": "ref-10-private-match-lobby.png",
+  "name": "Private Match Lobby",
+  "category": "Projector",
+  "description": "ห้องแข่งส่วนตัว แสดงรหัสห้องใหญ่ ผู้เล่น 4 คนในกรอบภาพ และปุ่มเริ่ม",
+  "target": "QR Lobby บน Projector",
+  "notes": "รหัสห้องใหญ่ตรงกลาง การ์ดผู้เล่นมีกรอบเด่น พื้นหลังไล่สีสดใส"
+ }
+]

@@ -83,15 +83,18 @@
   });
   // One tint per world so a player's four games share one look; projector uses the global world.
   const WORLD_TINT = { bv: '#fde3ee', un: '#dff3f6', ce: '#fff4cf', tr: '#e3edfd', dp: '#ece6fc', tu: '#fdebdc' };
-  // Requirement card picture: icon tile in the world tint. Fixed size so layout never jumps.
-  const cardPic = (c, w, world) => '<span class="cpic" style="width:' + w + 'px;height:' + Math.round(w * 0.75) + 'px;background:' + (WORLD_TINT[world || (c.id || '').slice(0, 2)] || '#eef2f3') + '">' + icon(c.icon || 'doc', Math.round(w * 0.42)) + '</span>';
-  // Hidden-criteria clue: impact text only, no criterion name and no fit value. Named after the player submits.
-  // Only the strongest impacts (fit 3, or fit 2 when nothing is 3), so a card shows 1-3 short hints, not a wall of chips.
+  // Requirement card picture: the illustrated art for the card's kind (art/ic_<icon>.svg) on the world tint. 'full' fills its box.
+  const cardPic = (c, w, world) => { const full = w === 'full', px = full ? 160 : w;
+    return '<span class="artf" style="display:' + (full ? 'block' : 'inline-block;width:' + w + 'px;flex:none') + ';background:' + (WORLD_TINT[world || (c.id || '').slice(0, 2)] || '#eef2f3') + '"><img src="/art/ic_' + (c.icon || 'doc') + '.svg" width="' + px + '" height="' + Math.round(px * 0.75) + '" alt="" draggable="false" style="display:block;width:100%;height:auto"></span>'; };
+  // Hidden-criteria clue: one coloured symbol per strong impact, labelled with the impact (never the criterion name) until the player submits.
+  const CLUE = { bv: ['star', '#b35c00'], un: ['user', '#0f7588'], ce: ['purse', '#0a8048'], tr: ['shield', '#1f66d6'], dp: ['puzzle', '#6a3fe0'], tu: ['hourglass', '#de0468'] };
+  // Only the strongest impacts (fit 3, or fit 2 when nothing is 3), so a card shows 1-3 symbols.
   const strong = (card) => { const c = window.PD.CRIT, top = c.filter((k) => card.fit[k] === 3); return top.length ? top : c.filter((k) => card.fit[k] === 2).slice(0, 2); };
-  const clues = (card) => '<span class="clues" aria-label="คำใบ้">' + strong(card).map((k) => '<span class="clue">' + window.PD.CLUE_TH[k] + '</span>').join('') + '</span>';
-  const cluesNamed = (card) => strong(card).map((k) => '<span class="chip">' + crit(k, 14) + ' ' + window.PD.CLUE_TH[k] + ' = ' + window.PD.CRIT_TH[k] + '</span>').join('');
+  const clues = (card) => '<span class="clues" aria-label="คำใบ้">' + strong(card).map((k) => '<span class="clue" style="color:' + CLUE[k][1] + '" title="' + window.PD.CLUE_TH[k] + '">' + icon(CLUE[k][0], 15, window.PD.CLUE_TH[k]) + '</span>').join('') + '</span>';
+  const cluesNamed = (card) => strong(card).map((k) => '<span class="chip"><span style="color:' + CLUE[k][1] + ';display:inline-flex">' + icon(CLUE[k][0], 14) + '</span> ' + window.PD.CLUE_TH[k] + ' = ' + window.PD.CRIT_TH[k] + '</span>').join('');
+  const CRIT_COLOR = Object.fromEntries(Object.entries(CLUE).map(([k, v]) => [k, v[1]]));
 
   const BUCKET = { M: 'flag', S: 'thumb', C: 'sparkle', W: 'moon' };
   const SIZE = { 'เล็ก': 12, 'กลาง': 15, 'ใหญ่': 18 };
-  window.PDART = { PICS, img, frame, tint, icon, crit, cardPic, WORLD_TINT, clues, cluesNamed, BUCKET, SIZE };
+  window.PDART = { PICS, img, frame, tint, icon, crit, cardPic, WORLD_TINT, CRIT_COLOR, clues, cluesNamed, BUCKET, SIZE };
 })();

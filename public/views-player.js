@@ -19,7 +19,9 @@
   const face = (a, s) => '<svg viewBox="0 0 24 24" width="' + (s || 22) + '" height="' + (s || 22) + '" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/><path d="' + FACE[a] + '"/></svg>';
   const TICK = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6.5 L5 9 L10 3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>', CROSS = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3 L9 9 M9 3 L3 9" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>';
   const mark = (ok) => '<i aria-label="' + (ok ? 'ถูก' : 'ยังไม่ถูก') + '">' + (ok ? TICK : CROSS) + '</i>';
-  const lv = (n, words, tone) => '<span class="lv ' + (tone || '') + '" aria-label="' + words[n] + '">' + [0, 1, 2].map((i) => '<i class="' + (i <= n ? 'f' : '') + '"></i>').join('') + '<b>' + words[n] + '</b></span>';
+  const CHEV = (d) => '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>', CROSSI = CHEV('M3 3 L11 11 M11 3 L3 11');
+  // Move Up / Move Down for any ordered list (ranking, WSJF queue). Small, so the list keeps the original compact size.
+  const arrows = (act, i, up, down) => '<button class="mini ar" aria-label="เลื่อนขึ้น" data-act="' + act + '" data-arg="' + i + ':-1"' + (up ? '' : ' disabled') + '>' + CHEV('M3 9 L7 5 L11 9') + '</button><button class="mini ar" aria-label="เลื่อนลง" data-act="' + act + '" data-arg="' + i + ':1"' + (down ? '' : ' disabled') + '>' + CHEV('M3 5 L7 9 L11 5') + '</button>';
 
   function hud(p) {
     const h = H();
@@ -55,18 +57,24 @@
   function avPreview(a, pose) { // preview before saving; nothing is sent until avOk
     const D = window.PDCHAR;
     if (pose === 'run') return '<img src="' + D.spriteUrl(a, 7, 'run') + '" width="240" height="272" alt="ตัวละครท่าวิ่ง">';
-    if (pose === 'full') return '<img src="' + D.url(a, 'full') + '" width="140" height="429" alt="ตัวละครเต็มตัว">';
-    return '<img src="' + D.url(a, 'main') + '" width="220" height="385" alt="ตัวละครครึ่งตัว">';
+    if (pose === 'idle') return '<img src="' + D.url(a, 'main') + '" width="170" height="298" alt="ตัวละครครึ่งตัว">';
+    return '<img src="' + D.url(a, 'full') + '" width="104" height="318" alt="ตัวละครเต็มตัว">';
   }
+  // Outfit (Part H): every option swaps a real garment layer; the preview stays pinned so each tap shows the change at once.
   function avatarView(p) {
-    const h = H(), a = h.ui.av, D = window.PDCHAR;
+    const h = H(), a = h.ui.av, D = window.PDCHAR, tab = h.ui.avTab || 'top';
     const sw = (key, arr, label) => '<div><b style="font-size:14px">' + label + '</b><div class="row" style="margin-top:6px">' + arr.map((c, i) => '<button class="swatch' + (a[key] === i ? ' on' : '') + '" aria-label="' + label + ' ' + (i + 1) + '" aria-pressed="' + (a[key] === i) + '" style="background:' + c + '" data-act="av" data-arg="' + key + ':' + i + '"></button>').join('') + '</div></div>';
-    const txt = (key, arr, label) => '<div><b style="font-size:14px">' + label + '</b><div class="row" style="margin-top:6px">' + arr.map((t, i) => '<button class="' + (a[key] === i ? 'on' : '') + '" aria-pressed="' + (a[key] === i) + '" data-act="av" data-arg="' + key + ':' + i + '">' + t + '</button>').join('') + '</div></div>';
+    const txt = (key, arr, label) => '<div><b style="font-size:14px">' + label + '</b><div class="row" style="margin-top:6px">' + arr.map((t, i) => '<button class="mini' + (a[key] === i ? ' on' : '') + '" style="width:auto" aria-pressed="' + (a[key] === i) + '" data-act="av" data-arg="' + key + ':' + i + '">' + t + '</button>').join('') + '</div></div>';
+    const tabs = [['hair', 'ผมและตา'], ['top', 'เสื้อ'], ['bottom', 'ท่อนล่าง'], ['extra', 'เครื่องประดับ']];
+    const body = { hair: sw('hair', D.HAIR, 'สีผม') + txt('style', D.STYLE_TH, 'ทรงผม') + sw('silk', D.SILK, 'สีประจำตัว (ดวงตา เบอร์แข่ง)'),
+      top: txt('up', D.UP_TH, 'เสื้อตัวนอก') + sw('jc', D.OUTFIT, 'สีเสื้อตัวนอก') + sw('sc', D.OUTFIT, 'สีเสื้อตัวใน') + txt('neck', D.NECK_TH, 'ผูกคอ') + sw('rc', D.OUTFIT, 'สีริบบิ้นหรือเนกไท'),
+      bottom: txt('low', D.LOW_TH, 'ท่อนล่าง') + sw('lc', D.OUTFIT, 'สีกระโปรงหรือกางเกง') + sw('tc', D.OUTFIT, 'สีถุงน่อง') + txt('shoe', D.SHOE_TH, 'รองเท้า'),
+      extra: txt('acc', D.ACC_TH, 'เครื่องประดับผม') + txt('pattern', D.PATTERN_TH, 'เครื่องประดับนักแข่ง') + txt('glv', D.GLOVE_TH, 'ถุงมือ') + sw('ac', D.OUTFIT, 'สีเครื่องประดับ') }[tab];
     return stepsBar(3) + '<p class="kicker">ขั้นที่ 3 จาก 4 · แต่งชุด</p><h1 class="ptitle">นักแข่งของ ' + h.esc(p.nick) + '</h1>' +
-      '<div class="card academy" style="display:flex;flex-direction:column;align-items:center">' + avPreview(a, h.ui.pose) +
-      '<div class="row">' + [['idle', 'ครึ่งตัว'], ['full', 'เต็มตัว'], ['run', 'ท่าวิ่ง']].map(([k, t]) => '<button class="' + (h.ui.pose === k ? 'on' : '') + '" aria-pressed="' + (h.ui.pose === k) + '" data-act="pose" data-arg="' + k + '">' + t + '</button>').join('') + '</div></div>' +
-      sw('hair', D.HAIR, 'สีผม') + txt('style', D.STYLE_TH, 'ทรงผม') + sw('silk', D.SILK, 'สีประจำตัว (ริบบิ้น ดวงตา เบอร์)') + txt('pattern', D.PATTERN_TH, 'ลายชุด') + txt('acc', D.ACC_TH, 'เครื่องประดับ') +
-      '<button class="primary" data-act="avOk">ต่อไป เลือกเกณฑ์</button>';
+      '<div class="card academy avprev">' + avPreview(a, h.ui.pose) +
+      '<div class="row" style="justify-content:center">' + [['idle', 'ครึ่งตัว'], ['full', 'เต็มตัว'], ['run', 'ท่าวิ่ง']].map(([k, t]) => '<button class="mini' + (h.ui.pose === k ? ' on' : '') + '" style="width:auto" aria-pressed="' + (h.ui.pose === k) + '" data-act="pose" data-arg="' + k + '">' + t + '</button>').join('') + '</div></div>' +
+      '<div class="avtabs" role="tablist">' + tabs.map(([k, t]) => '<button role="tab" aria-selected="' + (tab === k) + '" class="' + (tab === k ? 'on' : '') + '" data-act="avTab" data-arg="' + k + '">' + t + '</button>').join('') + '</div>' +
+      body + '<button class="primary" data-act="avOk">ต่อไป เลือกเกณฑ์</button>';
   }
   // Criteria: icon, Thai and English name, short description, selected state and a numbered rank badge (not only a coloured border).
   function critView(p) {
@@ -74,7 +82,7 @@
     return stepsBar(4) + '<p class="kicker">ขั้นที่ 4 จาก 4 · เกณฑ์ของคุณ</p><h1 class="ptitle">อะไรสำคัญกับคุณที่สุด</h1>' +
       '<p class="muted" style="margin:0">แตะเรียง 3 อันดับ อันดับ 1 คิด ×3 อันดับ 2 ×2 อันดับ 3 ×1 เกณฑ์อันดับ 1 เลือกโลกของสถานการณ์ทั้ง 4 เกม และล็อกก่อนเกมแรก</p>' +
       '<div class="critgrid">' + PD.CRIT.map((c) => { const i = u.picks.indexOf(c), on = i >= 0;
-        return '<button class="critcard' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="pick" data-arg="' + c + '"><span class="ci">' + ART.crit(c, 26) + '</span>' +
+        return '<button class="critcard' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="pick" data-arg="' + c + '"><span class="ci" style="background:' + ART.CRIT_COLOR[c] + '">' + ART.crit(c, 26) + '</span>' +
           (on ? '<span class="rank num" aria-label="อันดับ ' + (i + 1) + '">' + (i + 1) + '</span>' : '') +
           '<b>' + PD.CRIT_TH[c] + '</b><span class="en">' + PD.CRIT_EN[c] + '</span><span class="ds">' + PD.CRIT_DESC[c] + '</span></button>'; }).join('') + '</div>' +
       (u.picks.length ? '<div class="card" style="font-size:14px">โลกของคุณ: <b>' + PD.WORLDS[u.picks[0]].name + '</b></div>' : '') +
@@ -106,18 +114,15 @@
     return u.placed[g];
   }
   function cardTags(g, c) {
-    const I = (k) => ART.icon(k, 13);
-    if (g === 'evc') return '<span class="tagrow"><span class="tl">' + I('star') + 'สิ่งที่ได้</span>' + lv(c.tags.benefit, PD.LV, 'v') + '</span><span class="tagrow"><span class="tl">' + I('warn') + 'ผลเสียหากไม่มี</span>' + lv(c.tags.penalty, PD.LV, 'v') + '</span>' +
-      '<span class="tagrow"><span class="tl">' + I('purse') + 'ทรัพยากรที่ใช้</span>' + lv(c.tags.cost, ['น้อย', 'ปานกลาง', 'มาก'], 'b') + '</span><span class="tagrow"><span class="tl">' + I('riskshield') + 'ความเสี่ยง</span>' + lv(c.tags.risk, ['น้อย', 'ปานกลาง', 'มาก'], 'b') + '</span>';
-    if (g === 'wsjf') return '<span class="tag r">' + I('warn') + 'ถ้าช้า: ' + c.loss + '</span><span class="tag y">' + I('calendar') + 'Deadline ' + c.dl + '</span>' +
-      '<span class="tagrow"><span class="tl">' + I('star') + 'คุณค่าที่เสีย</span>' + lv(c.v - 1, ['Low', 'Medium', 'High'], 'v') + '</span><span class="tagrow"><span class="tl">' + I('clock') + 'ความเร่งด่วน</span>' + lv(c.u - 1, ['Low', 'Medium', 'High'], 'v') + '</span>' +
-      '<span class="tagrow"><span class="tl">' + I('box') + 'ขนาดงาน</span>' + lv(c.size - 1, ['Small', 'Medium', 'Large'], 'b') + '</span>';
+    const I = (k) => ART.icon(k, 12), lvl = ['น้อย', 'ปานกลาง', 'มาก'], lh = ['Low', 'Medium', 'High'];
+    if (g === 'evc') return '<span class="tag v">' + I('star') + 'ได้' + PD.LV[c.tags.benefit] + '</span><span class="tag v">' + I('warn') + 'ไม่มีแล้วเสีย' + PD.LV[c.tags.penalty] + '</span><span class="tag r">' + I('purse') + 'ใช้ทรัพยากร' + lvl[c.tags.cost] + '</span><span class="tag r">' + I('riskshield') + 'เสี่ยง' + lvl[c.tags.risk] + '</span>';
+    if (g === 'wsjf') return '<span class="tag r">' + I('warn') + 'ถ้าช้า: ' + c.loss + '</span><span class="tag y">' + I('calendar') + 'Deadline ' + c.dl + '</span><span class="tag r">' + I('star') + 'คุณค่าที่เสีย ' + lh[c.v - 1] + '</span><span class="tag y">' + I('clock') + 'ด่วน ' + lh[c.u - 1] + '</span><span class="tag">' + I('box') + 'งาน ' + ['Small', 'Medium', 'Large'][c.size - 1] + '</span>';
     return '';
   }
   function acard(g, c, i, d, w, extra) {
     const h = H(), sel = h.ui.sel === c.id, placed = g === 'evc' ? false : d[c.id] !== undefined;
     return '<div class="acard' + (sel ? ' on' : '') + (placed ? ' placed' : '') + '" data-card="' + c.id + '">' +
-      '<span class="art" data-drag="' + c.id + '" data-act="sel" data-arg="' + c.id + '">' + ART.cardPic(c, 150, w) + '<span class="no">' + (i + 1) + '</span></span>' +
+      '<span class="art" data-drag="' + c.id + '" data-act="sel" data-arg="' + c.id + '">' + ART.cardPic(c, 'full', w) + '<span class="no">' + (i + 1) + '</span></span>' +
       '<button class="bd" data-act="sel" data-arg="' + c.id + '" aria-pressed="' + sel + '"><b>' + h.esc(c.name) + '</b><span class="ds">' + h.esc(c.desc || '') + '</span>' +
       (cardTags(g, c) ? '<span class="tags">' + cardTags(g, c) + '</span>' : '') + ART.clues(c) + (placed ? '<span class="tag v">วางแล้ว · ' + KEYLABEL[g](d[c.id]) + '</span>' : '') + '</button>' + (extra || '') + '</div>';
   }
@@ -125,15 +130,13 @@
     const h = H(), pk = R().pack(p, g), w = R().world(p), d = draft(g, p), done = p.games[g] && p.games[g].placed, num = (c) => pk.cards.indexOf(c) + 1;
     let ui = '', n = 0;
     if (g === 'moscow') {
-      const left = pk.cards.filter((c) => d[c.id] === undefined);
-      // Drop tray sticks to the bottom of the screen, so a drag never has to cross the whole page on a phone.
-      ui = '<p class="muted hint">ลากรูปการ์ดลงชั้นด้านล่างจอ หรือแตะการ์ดแล้วแตะชั้น</p><div class="deck">' + left.map((c) => acard(g, c, num(c) - 1, d, w)).join('') + '</div>' +
-        (left.length ? '<div class="droptray" role="group" aria-label="ชั้น MoSCoW">' + PD.TECH.moscow.shelves.map(([k, en]) => '<button data-act="drop" data-arg="' + k + '" data-drop="drop:' + k + '"><b>' + en + '</b><span class="num">' + pk.cards.filter((c) => d[c.id] === k).length + (k === 'M' ? '/' + pk.gate : '') + '</span></button>').join('') + '</div>' : '') +
-        PD.TECH.moscow.shelves.map(([k, en, th]) => {
-          const items = pk.cards.filter((c) => d[c.id] === k), cap = k === 'M' ? ' · รับได้ ' + pk.gate + ' ใบ' : '';
-          return '<div class="shelf s' + k + '" data-drop="drop:' + k + '"><button class="hd" data-act="drop" data-arg="' + k + '" aria-label="วางบนชั้น ' + en + '"><span class="letter">' + k + '</span><span style="flex:1;text-align:left"><b style="display:block">' + en + '</b><span class="muted" style="font-size:12.5px;font-weight:500">' + th + '</span></span><span class="num muted">' + items.length + (k === 'M' ? '/' + pk.gate : '') + '</span></button>' +
-            (items.length ? '<div class="onshelf">' + items.map((c) => '<div class="row" data-card="' + c.id + '" style="flex-wrap:nowrap;gap:6px"><span class="thumb" data-drag="' + c.id + '">' + ART.cardPic(c, 40, w) + '</span><span style="flex:1;font-size:14px">' + num(c) + ' ' + h.esc(c.name) + '</span><button class="mini" style="width:auto" data-act="unplace" data-arg="' + c.id + '">เอาออก</button></div>').join('') + '</div>' : '') + (cap ? '<span class="sr">' + cap + '</span>' : '') + '</div>';
-        }).join('');
+      ui = '<p class="muted hint">ลากรูปการ์ดไปวาง หรือแตะการ์ดแล้วแตะช่อง · ปัดซ้ายขวาเพื่อดูการ์ดครบ 4 ใบ</p><div class="deck">' + pk.cards.filter((c) => d[c.id] === undefined).map((c) => acard(g, c, num(c) - 1, d, w)).join('') + '</div>' +
+        '<div class="grid2">' + PD.TECH.moscow.shelves.map(([k, en, th]) => {
+          const items = pk.cards.filter((c) => d[c.id] === k);
+          return '<div class="bucket" data-drop="drop:' + k + '"' + (k === 'M' ? ' style="box-shadow:0 0 0 2.5px var(--p2)"' : '') + '><button class="hd" data-act="drop" data-arg="' + k + '" aria-label="วางบนชั้น ' + en + '"><span class="letter">' + k + '</span><span class="bicon">' + ART.icon(ART.BUCKET[k], 18) + '</span><span><b style="display:block;font-size:14px">' + en + '</b><span class="muted" style="font-size:12px;font-weight:500">' + items.length + ' ใบ' + (k === 'M' ? ' · รับ ' + pk.gate + ' ใบ' : '') + '</span></span></button>' +
+            '<span class="muted bdesc">' + th + '</span>' +
+            items.map((c) => '<div class="row" data-card="' + c.id + '" style="flex-wrap:nowrap;gap:4px"><span class="thumb" data-drag="' + c.id + '">' + ART.cardPic(c, 40, w) + '</span><button class="mini" data-act="unplace" data-arg="' + c.id + '">' + num(c) + ' ' + h.esc(c.name) + '</button></div>').join('') + '</div>';
+        }).join('') + '</div>';
       n = pk.cards.filter((c) => d[c.id] !== undefined).length;
     } else if (g === 'kano') {
       ui = '<details class="card" ' + (h.ui.cfgOpen === 'kanoHelp' ? 'open' : '') + ' data-open="kanoHelp"><summary style="font-weight:700;cursor:pointer;min-height:32px">ประเภท Kano แบบภาษาคนทั่วไป</summary>' + PD.KANO_TYPES.map(([k, en, th]) => '<div style="font-size:13.5px;margin-top:4px"><b>' + en + '</b> · ' + th + '</div>').join('') + '</details>' +
@@ -143,17 +146,15 @@
           '<div class="ktypes" role="radiogroup" aria-label="ประเภท Kano ของ ' + h.esc(c.name) + '">' + PD.KANO_TYPES.map(([k, en]) => '<button role="radio" aria-checked="' + (d[c.id] === k) + '" class="mini' + (d[c.id] === k ? ' on' : '') + '" data-act="kano" data-arg="' + c.id + ':' + k + '">' + en + '</button>').join('') + '</div></div>').join('');
       n = pk.cards.filter((c) => d[c.id] !== undefined).length;
     } else if (g === 'evc') {
-      ui = '<p class="muted hint">ดูสิ่งที่ได้เทียบกับทรัพยากรและความเสี่ยง แล้วเลือก 1 ใบที่คุ้มที่สุด และ 1 ใบที่ควรรอไปก่อน</p><div class="deck one">' +
+      ui = '<p class="muted hint">ดูสิ่งที่ได้เทียบกับทรัพยากรและความเสี่ยง แล้วเลือก 1 ใบที่คุ้มที่สุด และ 1 ใบที่ควรรอไปก่อน</p><div class="deck">' +
         pk.cards.map((c, i) => acard(g, c, i, d, w, '<div class="pick2"><button class="mini' + (d.best === c.id ? ' on' : '') + '" aria-pressed="' + (d.best === c.id) + '" data-act="evc" data-arg="best:' + c.id + '">คุ้มที่สุด</button><button class="mini' + (d.defer === c.id ? ' on' : '') + '" aria-pressed="' + (d.defer === c.id) + '" data-act="evc" data-arg="defer:' + c.id + '">ควรรอ</button></div>')).join('') + '</div>';
       n = (d.best ? 1 : 0) + (d.defer ? 1 : 0);
     } else {
-      const left = pk.cards.filter((c) => d[c.id] === undefined);
-      ui = '<p class="muted hint">ลากงานลงช่องคิวด้านล่างจอ หรือแตะงานแล้วแตะช่อง ใช้ปุ่มขึ้นลงสลับลำดับได้</p><div class="deck one">' + left.map((c) => acard(g, c, num(c) - 1, d, w)).join('') + '</div>' +
-        (left.length ? '<div class="droptray" role="group" aria-label="คิวงาน">' + PD.TECH.wsjf.slots.map((sl, k) => '<button data-act="slot" data-arg="' + k + '" data-drop="slot:' + k + '"><b>' + (k + 1) + ' ' + sl + '</b><span>' + (pk.cards.some((c) => d[c.id] === k) ? 'มีแล้ว' : 'ว่าง') + '</span></button>').join('') + '</div>' : '') +
+      ui = '<p class="muted hint">ลากงานไปวางในคิว หรือแตะงานแล้วแตะช่อง · ปุ่มลูกศรสลับลำดับ</p><div class="deck">' + pk.cards.filter((c) => d[c.id] === undefined).map((c) => acard(g, c, num(c) - 1, d, w)).join('') + '</div>' +
         PD.TECH.wsjf.slots.map((s, k) => {
           const c = pk.cards.find((x) => d[x.id] === k);
-          return '<div class="qslot" data-drop="slot:' + k + '"><button class="hd" data-act="slot" data-arg="' + k + '"><span class="qn num">' + (k + 1) + '</span><b style="width:84px;flex:none;text-align:left">' + s + '</b><span style="flex:1;text-align:left">' + (c ? num(c) + ' ' + h.esc(c.name) : '<span class="muted">' + (h.ui.sel ? 'แตะเพื่อวางงานที่เลือก' : 'ว่าง') + '</span>') + '</span></button>' +
-            (c ? '<span class="mv"><button class="mini" aria-label="เลื่อนขึ้น" data-act="slotMove" data-arg="' + k + ':-1"' + (k ? '' : ' disabled') + '>ขึ้น</button><button class="mini" aria-label="เลื่อนลง" data-act="slotMove" data-arg="' + k + ':1"' + (k < 3 ? '' : ' disabled') + '>ลง</button><button class="mini" data-act="unplace" data-arg="' + c.id + '">เอาออก</button></span>' : '') + '</div>';
+          return '<div class="qrow" data-drop="slot:' + k + '" style="border-left:6px solid ' + ['#d42a24', '#f47a20', '#0f7588', '#4a5c62'][k] + '"><button class="cardbtn" data-act="slot" data-arg="' + k + '"><span style="width:84px;flex:none;font-size:13px">' + (k + 1) + ' ' + s + '</span><span style="flex:1">' + (c ? '<b>' + num(c) + ' ' + h.esc(c.name) + '</b>' : '<span class="muted">' + (h.ui.sel ? 'แตะเพื่อวางงานที่เลือก' : 'ว่าง') + '</span>') + '</span></button>' +
+            (c ? '<span class="arr">' + arrows('slotMove', k, k > 0, k < 3) + '<button class="mini" aria-label="เอาออก" data-act="unplace" data-arg="' + c.id + '">' + CROSSI + '</button></span>' : '') + '</div>';
         }).join('');
       n = pk.cards.filter((c) => d[c.id] !== undefined).length;
     }
@@ -169,18 +170,21 @@
         '<div class="said y"><span class="sl">WHEN FEATURE EXISTS</span><span class="row" style="flex-wrap:nowrap;gap:8px">' + face(T.iv[0]) + '"' + h.esc(T.say[0]) + '"</span></div>' +
         '<div class="said n"><span class="sl">WHEN FEATURE IS MISSING</span><span class="row" style="flex-wrap:nowrap;gap:8px">' + face(T.iv[1]) + '"' + h.esc(T.say[1]) + '"</span></div>' +
         '<p style="margin:6px 0 0;font-size:14px">มีแล้วเฉย ๆ แต่ไม่มีแล้วไม่พอใจ = <b>Must-be</b></p></div>' : '') +
-      '<div class="deck">' + pk.cards.map((c, i) => '<div class="acard"><span class="art">' + ART.cardPic(c, 150, w) + '<span class="no">' + (i + 1) + '</span></span><span class="bd" style="display:flex"><b>' + h.esc(c.name) + '</b><span class="ds">' + h.esc(c.desc || '') + '</span>' + ART.clues(c) + '</span></div>').join('') + '</div>';
+      '<div class="deck">' + pk.cards.map((c, i) => '<div class="acard"><span class="art">' + ART.cardPic(c, 'full', w) + '<span class="no">' + (i + 1) + '</span></span><span class="bd" style="display:flex"><b>' + h.esc(c.name) + '</b><span class="ds">' + h.esc(c.desc || '') + '</span>' + ART.clues(c) + '</span></div>').join('') + '</div>';
   }
   // Ranking: tap to pick 3, then Move Up / Move Down. No drag needed on any phone.
+  // Original compact rows (thumbnail 56, clue symbols, Priority tag) + the new Move Up / Move Down for picked cards.
   function rankView(g, p) {
     const h = H(), pk = R().pack(p, g), w = R().world(p), u = h.ui, r = u.rank[g] || (u.rank[g] = (p.games[g] && p.games[g].ranking) ? p.games[g].ranking.slice() : []);
-    const done = p.games[g] && p.games[g].ranking, byId = (id) => pk.cards.find((c) => c.id === id);
+    const done = p.games[g] && p.games[g].ranking, rows = r.map((id) => pk.cards.find((c) => c.id === id)).concat(pk.cards.filter((c) => !r.includes(c.id)));
     if (!p.crit) return head(g, 'จัดอันดับ') + '<div class="card">คุณยังไม่ได้เลือกเกณฑ์ จึงจัดอันดับรอบนี้ไม่ได้ (ได้ 0 จาก 8)</div>';
-    return head(g, 'จัดอันดับตามเกณฑ์ของคุณ') +
-      '<div class="card night" style="background:var(--ink)"><div style="font-size:12px;color:var(--nmuted)">เลือก 3 จาก 4 ใบที่ตรงกับเกณฑ์ของคุณที่สุด · ส่วนนี้คิด 8 จาก 10 คะแนน</div><div style="margin-top:4px">' + h.critChips(p.crit) + '</div></div>' +
-      (r.length ? '<ol class="ranked">' + r.map((id, i) => { const c = byId(id); return '<li><span class="rank num">' + (i + 1) + '</span>' + ART.cardPic(c, 44, w) + '<span style="flex:1;min-width:0;font-weight:600">' + h.esc(c.name) + '</span><span class="mv"><button class="mini" aria-label="Move Up" data-act="rankMove" data-arg="' + i + ':-1"' + (i ? '' : ' disabled') + '>ขึ้น</button><button class="mini" aria-label="Move Down" data-act="rankMove" data-arg="' + i + ':1"' + (i < r.length - 1 ? '' : ' disabled') + '>ลง</button><button class="mini" aria-label="เอาออก" data-act="rankPick" data-arg="' + id + '">ออก</button></span></li>'; }).join('') + '</ol>' : '') +
-      pk.cards.filter((c) => !r.includes(c.id)).map((c) => '<button class="cardbtn" data-act="rankPick" data-arg="' + c.id + '"' + (r.length >= 3 ? ' disabled' : '') + '>' + ART.cardPic(c, 56, w) + '<span style="flex:1;display:flex;flex-direction:column;gap:4px"><span>' + h.esc(c.name) + '</span>' + ART.clues(c) + '</span><span class="tag">แตะเพื่อเลือก</span></button>').join('') +
-      '<p class="muted" style="margin:0;font-size:12.5px">คำใบ้ใต้การ์ดบอกผลกระทบของงาน ชื่อเกณฑ์จะเฉลยหลังส่ง</p>' +
+    return head(g, 'จัดอันดับตามเกณฑ์ของคุณ') + '<p class="muted" style="margin:0;font-size:14px">เลือก 3 จาก 4 การ์ดที่ตรงกับเกณฑ์ของคุณที่สุด เรียงอันดับ 1 ถึง 3 ส่วนนี้คิด 8 จาก 10 คะแนน</p>' +
+      '<div class="card night" style="background:var(--ink)"><div style="font-size:12px;color:var(--nmuted)">เกณฑ์ของคุณในฐานะ ' + h.esc(p.role) + '</div><div style="margin-top:4px">' + h.critChips(p.crit) + '</div></div>' +
+      rows.map((c) => { const i = r.indexOf(c.id), on = i >= 0;
+        return '<div class="rrow"><button class="cardbtn' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-act="rankPick" data-arg="' + c.id + '"' + (!on && r.length >= 3 ? ' disabled' : '') + '><span class="no" style="border-radius:50%;background:' + (on ? 'var(--p2)' : 'var(--line)') + '">' + (on ? i + 1 : '') + '</span>' + ART.cardPic(c, 56, w) +
+          '<span style="flex:1;display:flex;flex-direction:column;gap:4px;min-width:0"><span>' + h.esc(c.name) + '</span>' + ART.clues(c) + '</span>' + (on ? '<span class="tag y">Priority ' + (i + 1) + '</span>' : '') + '</button>' +
+          (on ? '<span class="arr">' + arrows('rankMove', i, i > 0, i < r.length - 1) + '</span>' : '') + '</div>'; }).join('') +
+      '<p class="muted" style="margin:0;font-size:12.5px">สัญลักษณ์ใต้ชื่อการ์ดคือจุดเด่นของการ์ดนั้น ชื่อเกณฑ์จะเฉลยหลังส่ง</p>' +
       '<button class="primary" data-act="sendRank" data-arg="' + g + '"' + (r.length === 3 ? '' : ' disabled') + '>' + (r.length === 3 ? (done ? 'ส่งใหม่' : 'ยืนยันอันดับ') : 'เลือกอีก ' + (3 - r.length) + ' ใบ') + '</button>' +
       (done ? '<div class="toast good">ส่งแล้ว</div>' : '');
   }
@@ -264,37 +268,46 @@
       '<button class="primary" data-act="bid" data-arg="' + offer + '"' + (lead || offer > p.gold ? ' disabled' : '') + '>' + (lead ? 'คุณนำอยู่ รอดูว่าใครแซง' : offer > p.gold ? 'Gold ไม่พอ' : 'เสนอ ' + offer + ' Gold') + '</button>' +
       '<p class="muted" style="margin:0;font-size:12.5px;text-align:center">จ่ายเมื่อชนะเท่านั้น · ชนะได้หลายรายการถ้า Gold พอ · เสนอใน 5 วินาทีสุดท้าย เวลาต่อ +5</p>';
   }
-  function lanes(race, sel) {
-    const h = H(), ids = Object.keys(race.runners).sort((a, b) => race.runners[b].dist - race.runners[a].dist), L = PD.CFG.race.length;
-    return '<div class="card" style="display:flex;flex-direction:column;gap:2px">' + ids.map((id, i) => { const r = race.runners[id], q2 = R().player(id);
-      return '<button class="lane' + (sel === id ? ' on' : '') + '" aria-pressed="' + (sel === id) + '" style="width:100%;min-height:40px;padding:2px 8px" data-act="target" data-arg="' + id + '"><span class="num">' + (i + 1) + '</span>' + h.avatar(q2.avatar, q2.lane, 22) + '<span style="width:70px;text-align:left;white-space:nowrap;overflow:hidden">' + h.esc(q2.nick) + '</span><span class="track" style="flex:1"><i style="width:' + r.dist / L * 100 + '%;background:' + h.GATES[((q2.avatar || {}).silk | 0) % 10][0] + '"></i></span>' + (r.shields ? '<span class="tag">โล่ ' + r.shields + '</span>' : '') + (r.effects.some((e) => e.kind === 'debuff') ? '<span class="tag r">โดน</span>' : '') + '</button>'; }).join('') + '</div>';
+  // Buff / debuff badges with a live countdown (timed effects only; passive buys are listed in the lobby).
+  function fxBadges(r, t) {
+    const live = r.effects.filter((e) => e.until !== Infinity && e.until > t);
+    return (live.length || r.shields || r.immuneUntil > t) ? '<div class="fxrow">' + live.map((e) => '<span class="fx ' + e.kind + '">' + (e.kind === 'buff' ? '▲' : '▼') + ' ' + (e.kind === 'buff' ? '+' : '-') + e.pct + '%<small class="num">' + Math.ceil((e.until - t) / 1000) + 's</small><em>' + H().esc(e.name) + '</em></span>').join('') +
+      (r.immuneUntil > t ? '<span class="fx shield">กันทุกอย่าง<small class="num">' + Math.ceil((r.immuneUntil - t) / 1000) + 's</small></span>' : '') + (r.shields ? '<span class="fx shield">โล่ ×' + r.shields + '</span>' : '') + '</div>' : '';
+  }
+  // 10 horse cards: number, avatar, nickname, rank, progress, status. Tap one to target it.
+  function horseCards(race, sel) {
+    const h = H(), ids = Object.keys(race.runners).sort((a, b) => race.runners[b].dist - race.runners[a].dist), L = PD.CFG.race.length, t = R().s.t;
+    return '<div class="horses">' + Object.keys(race.runners).sort((a, b) => R().player(a).lane - R().player(b).lane).map((id) => { const r = race.runners[id], q2 = R().player(id), rank = ids.indexOf(id) + 1;
+      const st = r.immuneUntil > t ? 'กันทุกอย่าง' : r.effects.some((e) => e.kind === 'debuff') ? 'โดนป่วน' : r.effects.some((e) => e.kind === 'buff' && e.until !== Infinity) ? 'เร่งอยู่' : r.shields ? 'มีโล่' : r.finishAt ? 'เข้าเส้นชัย' : 'วิ่งอยู่';
+      return '<button class="horse' + (sel === id ? ' on' : '') + '" aria-pressed="' + (sel === id) + '" data-act="target" data-arg="' + id + '"><span class="hn num" style="background:' + h.GATES[(q2.lane - 1) % 10][0] + ';color:' + h.GATES[(q2.lane - 1) % 10][1] + '">' + q2.lane + '</span>' + h.avatar(q2.avatar, q2.lane, 40) +
+        '<span class="hi"><b>' + h.esc(q2.nick) + '</b><span class="muted">อันดับ ' + rank + ' · ' + st + '</span><span class="track"><i style="width:' + r.dist / L * 100 + '%"></i></span></span></button>'; }).join('') + '</div>';
   }
   function raceView(p, st) {
-    const h = H(), race = R().s.race, u = h.ui;
+    const h = H(), race = R().s.race, u = h.ui, t = R().s.t;
     if (!race) return '';
-    if (st.kind === 'raceResult') return '<h1 class="ptitle">ผลการแข่ง</h1>' + race.result.map((x) => '<div class="row card" style="justify-content:space-between"><span><b class="num">' + x.place + '</b> ' + h.esc(h.nick(x.id)) + '</span><span class="num muted">' + x.dist + ' ม. · กด ' + x.taps + '</span></div>').join('');
+    if (st.kind === 'raceResult') return '<h1 class="ptitle">ผลการแข่ง</h1><p class="muted" style="margin:0">ดูแท่นรางวัลบนจอโปรเจกเตอร์</p>' + race.result.map((x) => '<div class="row card" style="justify-content:space-between"><span><b class="num">' + x.place + '</b> ' + h.esc(h.nick(x.id)) + '</span><span class="num muted">' + x.dist + ' ม. · กด ' + x.taps + '</span></div>').join('');
     const run = st.kind === 'raceRun', ids = Object.keys(race.runners).sort((a, b) => race.runners[b].dist - race.runners[a].dist);
-    const left = (k) => (p.items[k] || 0) - (p.used[k] || 0), chaosLock = run && race.endsAt - R().s.t <= PD.CFG.shuffleLockSec * 1000;
+    const left = (k) => (p.items[k] || 0) - (p.used[k] || 0), chaosLock = run && race.endsAt - t <= PD.CFG.shuffleLockSec * 1000;
+    const ult = (x, locked) => '<button class="ultb" data-act="useSelf" data-arg="ult:' + x + '"' + (!run || p.ultUsed[x] || locked ? ' disabled' : '') + '>' + ART.img(x, 52, ';border-radius:var(--r-s);background:' + ART.tint(x)) +
+      '<span><b>' + PD.ULTS[x].name + '</b><small>' + (p.ultUsed[x] ? 'ใช้แล้ว · เหลือ 0' : locked ? 'ล็อก 10 วินาทีสุดท้าย' : 'พร้อมใช้ · เหลือ 1 ครั้ง') + '</small><small>' + PD.ULTS[x].desc + '</small></span></button>';
     if (p.status === 'racer') {
       const me = race.runners[p.id], self = Object.keys(p.items).filter((k) => PD.ITEMS[k].use === 'self');
-      return '<p class="kicker">เลน ' + p.lane + ' · อันดับตอนนี้ ' + (ids.indexOf(p.id) + 1) + ' · เหลือ <span class="num" data-live="timer"></span></p>' +
-        '<div class="track"><i style="width:' + me.dist / PD.CFG.race.length * 100 + '%"></i></div>' +
-        (run ? '<button class="run" data-tap="1" aria-label="กดวิ่ง">RUN</button>' : '<div class="card">กด RUN รัว ๆ เมื่อเริ่มแข่ง ระบบนับสูงสุด 8 ครั้งต่อวินาที</div>') +
-        '<div class="row" style="justify-content:space-between"><span>กดแล้ว <b class="num">' + me.taps + '</b> · นับ <b class="num">' + me.accepted + '</b></span><span>โล่ <b class="num">' + me.shields + '</b></span></div>' +
-        '<div class="grid2">' + self.map((k) => '<button class="dark" data-act="useSelf" data-arg="' + k + '"' + (!run || left(k) <= 0 ? ' disabled' : '') + '>' + PD.ITEMS[k].name + ' ×' + left(k) + '</button>').join('') +
-        p.ults.map((x) => '<button class="ultb" data-act="useSelf" data-arg="ult:' + x + '"' + (!run || p.ultUsed[x] ? ' disabled' : '') + '>' + (p.ultUsed[x] ? 'ใช้ ' + PD.ULTS[x].name + ' แล้ว' : PD.ULTS[x].name) + '</button>').join('') + '</div>' + lanes(race, null);
+      return '<div class="rstat"><span>เลน <b class="num">' + p.lane + '</b></span><span>อันดับ <b class="num">' + (ids.indexOf(p.id) + 1) + '</b>/10</span><span>ความเร็ว <b class="num">' + me.power + '</b> ม./วิ</span><span>เหลือ <b class="num" data-live="timer"></b></span></div>' +
+        '<div class="track big"><i style="width:' + me.dist / PD.CFG.race.length * 100 + '%"></i><span class="num">' + Math.round(me.dist) + '/' + PD.CFG.race.length + ' ม.</span></div>' + fxBadges(me, t) +
+        p.ults.map((x) => ult(x)).join('') +
+        (self.length ? '<div class="grid2">' + self.map((k) => '<button class="dark" data-act="useSelf" data-arg="' + k + '"' + (!run || left(k) <= 0 ? ' disabled' : '') + '>' + PD.ITEMS[k].name + ' ×' + left(k) + '</button>').join('') + '</div>' : '') +
+        (run ? '<button class="run" data-tap="1" aria-label="กดวิ่ง"><span>RUN</span><small class="num">กด ' + me.taps + ' · นับ ' + me.accepted + '</small></button>' : '<div class="card">กด RUN รัว ๆ เมื่อเริ่มแข่ง ระบบนับสูงสุด 8 ครั้งต่อวินาที</div>');
     }
-    const opts = (!p.freeUsed ? [['free', 'สกิลฟรี 1 ครั้ง']] : []).concat(Object.keys(p.items).filter((k) => PD.ITEMS[k].use === 'target' && left(k) > 0).map((k) => [k, PD.ITEMS[k].name + ' ×' + left(k)]))
-      .concat(p.ults.filter((x) => !p.ultUsed[x] && PD.ULTS[x].target).map((x) => ['ult:' + x, PD.ULTS[x].name]));
-    const ready = run && u.raceItem && u.raceTarget && race.runners[u.raceTarget] && (u.raceItem !== 'free' || u.freeMode);
-    return '<p class="kicker">Non-Racer · ช่วยหรือป่วนม้าก็ได้ · เหลือ <span class="num" data-live="timer"></span></p><h1 class="ptitle">1 เลือกไอเทม 2 เลือกม้า 3 ยืนยัน</h1>' +
-      (opts.length ? '<div class="row">' + opts.map(([k, n]) => '<button class="' + (u.raceItem === k ? 'on' : '') + '" aria-pressed="' + (u.raceItem === k) + '" data-act="raceItem" data-arg="' + k + '">' + n + '</button>').join('') + '</div>' : '<div class="card">ไม่มีไอเทมเหลือแล้ว เชียร์อยู่ข้างสนามได้</div>') +
-      (u.raceItem === 'free' ? '<div class="grid2"><button class="' + (u.freeMode === 'support' ? 'on' : '') + '" data-act="freeMode" data-arg="support">ช่วย +0.5%</button><button class="' + (u.freeMode === 'sabotage' ? 'on' : '') + '" data-act="freeMode" data-arg="sabotage">ป่วน -0.5%</button></div>' : '') +
-      lanes(race, u.raceTarget) +
-      '<button class="primary" data-act="useItem"' + (ready ? '' : ' disabled') + '>' + (ready ? 'ยืนยันใช้กับ ' + h.esc(h.nick(u.raceTarget)) : 'เลือกไอเทมและม้าก่อน') + '</button>' +
-      (p.ults.includes('shuffle') ? '<button class="ultb" data-act="useSelf" data-arg="ult:shuffle"' + (p.ultUsed.shuffle || !run || chaosLock ? ' disabled' : '') + '>' + (p.ultUsed.shuffle ? 'ใช้ CHAOS COMMAND แล้ว' : chaosLock ? 'CHAOS COMMAND ล็อก 10 วินาทีสุดท้าย' : 'CHAOS COMMAND สลับตำแหน่งม้าทุกตัว') + '</button>' : '');
+    const sup = [], dis = [];
+    if (!p.freeUsed) { sup.push(['free:support', 'CHEER ฟรี', '+0.5% นาน 6 วินาที']); dis.push(['free:sabotage', 'BANANA ฟรี', '-0.5% นาน 5 วินาที']); }
+    for (const k of Object.keys(p.items)) { const it = PD.ITEMS[k]; if (it.use === 'target' && left(k) > 0) (it.type === 'support' ? sup : dis).push([k, it.name + ' ×' + left(k), it.desc]); }
+    for (const x of p.ults) if (!p.ultUsed[x] && PD.ULTS[x].target) sup.push(['ult:' + x, PD.ULTS[x].name, PD.ULTS[x].desc]);
+    const tgt = u.raceTarget && race.runners[u.raceTarget], mode = u.raceMode, list = mode === 'sabotage' ? dis : sup;
+    return '<p class="kicker">Non-Racer · ช่วยหรือป่วนก็ได้ · เหลือ <span class="num" data-live="timer"></span></p><h1 class="ptitle">' + (tgt ? 'เลน ' + R().player(u.raceTarget).lane + ' ' + h.esc(h.nick(u.raceTarget)) : 'แตะการ์ดม้าเป้าหมาย') + '</h1>' +
+      (tgt ? '<div class="grid2"><button class="sup' + (mode === 'support' ? ' on' : '') + '" data-act="raceMode" data-arg="support"' + (sup.length ? '' : ' disabled') + '>SUPPORT<small>' + sup.length + ' อย่าง</small></button><button class="dis' + (mode === 'sabotage' ? ' on' : '') + '" data-act="raceMode" data-arg="sabotage"' + (dis.length ? '' : ' disabled') + '>DISRUPT<small>' + dis.length + ' อย่าง</small></button></div>' +
+        (mode ? '<div class="uselist">' + list.map(([k, n, d]) => '<button data-act="useOn" data-arg="' + k + '"' + (run ? '' : ' disabled') + '><b>' + n + '</b><small>' + d + '</small></button>').join('') + '</div>' : '') : '') +
+      horseCards(race, u.raceTarget) + (p.ults.includes('shuffle') ? ult('shuffle', chaosLock) : '');
   }
-
   V.player = () => {
     const h = H(), st = R().step(), p = h.player(), u = h.ui;
     let body;
@@ -310,7 +323,8 @@
     else if (st.kind === 'auctionBrief' || st.kind === 'auctionMid') body = '<h1 class="ptitle">' + (st.kind === 'auctionMid' ? 'ต่อไป Supporter Auction' : 'ประมูล 2 เฟส') + '</h1><div class="card"><b>1 · Racer Auction</b><br>' + PD.LOTS[1].map((x) => PD.ULTS[x].name).join(', ') + ' · เฉพาะ Top 10</div><div class="card"><b>2 · Supporter Auction</b><br>' + PD.LOTS[2].map((x) => PD.ULTS[x].name).join(', ') + ' · ผู้เล่นนอก Top 10</div><p class="muted" style="margin:0">ชนะได้หลายรายการถ้า Gold พอ จ่ายเมื่อชนะเท่านั้น</p>' + walletCard(p);
     else if (st.kind === 'lot') body = lotView(p);
     else if (st.kind === 'auctionWrap') body = '<h1 class="ptitle">ผลประมูล</h1>' + R().s.sold.map((x) => '<div class="card row" style="justify-content:space-between"><b>' + PD.ULTS[x.lot].name + '</b><span>' + (x.id ? h.esc(h.nick(x.id)) + ' · ' + x.price + ' G' : 'ไม่มีผู้ประมูล') + '</span></div>').join('') + walletCard(p);
-    else if (st.kind === 'raceBrief') body = '<h1 class="ptitle">เตรียมแข่ง</h1>' + statusCard(p) + inventory(p) + '<div class="card">' + (p.status === 'racer' ? 'ไอเทมที่ซื้อแบบทำงานเองใช้ตั้งแต่เริ่ม ส่วนไอเทมกดใช้และ Ultimate กดได้ระหว่างแข่ง' : 'ระหว่างแข่งเลือกไอเทม เลือกม้า แล้วยืนยัน ใช้ช่วยหรือป่วนก็ได้') + '</div>';
+    else if (st.kind === 'raceBrief') body = '<p class="kicker">RACER LOBBY · ประตูเปิดใน <span class="num" data-live="timer"></span></p><h1 class="ptitle">เตรียมเข้าเกต</h1>' + statusCard(p) + inventory(p) +
+      (p.status === 'racer' ? (p.ready ? '<div class="toast good">พร้อมแข่งแล้ว รอประตูเปิด</div>' : '<button class="primary" data-act="ready">พร้อมแข่ง</button>') + '<div class="card">ระหว่างแข่ง กด RUN รัว ๆ ปุ่ม Ultimate แยกอยู่ด้านบน</div>' : '<div class="card">ระหว่างแข่ง แตะการ์ดม้า แล้วเลือก SUPPORT หรือ DISRUPT แล้วแตะไอเทม</div>');
     else if (st.phase === 'race') body = raceView(p, st);
     else if (st.kind === 'conclusion') body = '<h1 class="ptitle">สรุปของ ' + h.esc(p.nick) + '</h1>' + summary(p) + statusCard(p);
     else body = lobby(p, st);
@@ -333,6 +347,7 @@
     a.critOk = () => h.call('setCriteria', [h.ui.picks], 'ล็อกเกณฑ์แล้ว');
     a.av = (arg) => { const [k, v] = arg.split(':'); h.ui.av[k] = +v; h.render(); };
     a.pose = (v) => { h.ui.pose = v; h.render(); };
+    a.avTab = (v) => { h.ui.avTab = v; h.render(); };
     a.avOk = async () => { const r = await h.call('setAvatar', [h.ui.av], 'บันทึกชุดแล้ว'); if (r && r.ok) h.ui.avDone = true; };
     a.sel = (id) => { h.ui.sel = h.ui.sel === id ? null : id; h.render(); };
     const g = () => h.room.step().phase, d = () => h.ui.placed[g()], pk = () => h.room.pack(h.player(), g());
@@ -351,9 +366,10 @@
     a.bidAdd = (n) => { h.ui.bidAdd = +n; h.render(); };
     a.bid = (amt) => h.call('bid', [+amt], 'ส่งราคาแล้ว');
     a.useSelf = (k) => h.call('useItem', [k], 'ใช้แล้ว');
-    a.raceItem = (k) => { h.ui.raceItem = h.ui.raceItem === k ? null : k; h.render(); };
+    a.ready = () => h.call('ready', [], 'พร้อมแข่งแล้ว');
     a.target = (id) => { if (h.player() && h.player().status === 'racer') return; h.ui.raceTarget = id; h.render(); };
-    a.freeMode = (m) => { h.ui.freeMode = m; h.render(); };
-    a.useItem = async () => { const r = await h.call('useItem', [h.ui.raceItem, h.ui.raceTarget, h.ui.freeMode]); if (r && r.ok) { h.ui.raceItem = null; h.flash(r.blocked ? 'ใช้แล้ว แต่ม้าเป้าหมายกันได้' : 'ใช้แล้ว', 'good'); } };
+    a.raceMode = (m) => { h.ui.raceMode = m; h.render(); };
+    // one tap uses the item on the chosen horse; the server checks inventory and rights again
+    a.useOn = async (k) => { const [item, mode] = k.startsWith('free:') ? ['free', k.slice(5)] : [k, null]; const r = await h.call('useItem', [item, h.ui.raceTarget, mode]); if (r && r.ok) h.flash(r.blocked ? 'ใช้แล้ว แต่ม้าเป้าหมายกันได้' : 'ใช้แล้ว', 'good'); };
   };
 }

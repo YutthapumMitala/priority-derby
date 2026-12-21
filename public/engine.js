@@ -244,7 +244,7 @@
       themeOverride: null, themeEdits: {}, global: null, top10: null, shopSec: CFG.shopSec,
       stock: Object.fromEntries(Object.entries(ITEMS).map(([k, v]) => [k, v.stock])), shopQ: [], shopEndsAt: null,
       lot: null, sold: [], bidQ: [],
-      race: null, ultCfg: clone(CFG.ult), log: [], config: { packs: {}, items: {} }, botTarget: 0
+      race: null, slide: { deck: null, idx: 0, on: false }, ultCfg: clone(CFG.ult), log: [], config: { packs: {}, items: {} }, botTarget: 0
     };
   }
   Room.restore = (s) => { const r = new Room(1); r.s = s; applyConfig(s.config); return r; };
@@ -287,7 +287,10 @@
     p.crit = picks.slice(); return { ok: true };
   };
   const clampI = (v, max) => Math.max(0, Math.min(max, v | 0));
-  P.setAvatar = function (id, av) { const p = this.player(id); if (!p) return { err: 'ไม่พบผู้เล่น' }; if (!av || typeof av !== 'object') return { err: 'ข้อมูลตัวละครไม่ถูกต้อง' }; p.avatar = { hair: clampI(av.hair, 5), style: clampI(av.style, 3), silk: clampI(av.silk, 9), pattern: clampI(av.pattern, 3), acc: clampI(av.acc, 6) }; return { ok: true }; };
+  const AV_OUTFIT = [['up', 5], ['low', 4], ['neck', 2], ['glv', 1], ['shoe', 2], ['jc', 9], ['sc', 9], ['lc', 9], ['rc', 9], ['tc', 9], ['ac', 9]];
+  P.setAvatar = function (id, av) { const p = this.player(id); if (!p) return { err: 'ไม่พบผู้เล่น' }; if (!av || typeof av !== 'object') return { err: 'ข้อมูลตัวละครไม่ถูกต้อง' }; p.avatar = { hair: clampI(av.hair, 5), style: clampI(av.style, 3), silk: clampI(av.silk, 9), pattern: clampI(av.pattern, 3), acc: clampI(av.acc, 6) };
+    for (const [k, max] of AV_OUTFIT) if (av[k] != null) p.avatar[k] = clampI(av[k], max); // outfit pieces are optional: missing ones draw the default uniform
+    return { ok: true }; };
   P.gameState = function (p, game) { return p.games[game] || (p.games[game] = { world: null, placed: null, ranking: null, answer: null, answerAt: null, tech: 0, crit: 0 }); };
   P.submitTask = function (id, game, placed) {
     const p = this.player(id), st = this.step();
@@ -436,6 +439,13 @@
   };
 
   // ---------- race ----------
+  // Racer Lobby: each Top 10 racer taps READY before the gates open (shown on the projector; the race starts on the Host's clock either way).
+  P.setReady = function (id) {
+    const p = this.player(id); if (!p) return { err: 'ไม่พบผู้เล่น' };
+    if (p.status !== 'racer') return { err: 'เฉพาะนักแข่ง Top 10' };
+    if (this.step().kind !== 'raceBrief') return { err: 'ยังไม่ถึงช่วงเตรียมแข่ง' };
+    p.ready = true; return { ok: true };
+  };
   P.startRace = function () {
     const rc = CFG.race, racers = this.s.top10 || [];
     const R = { startAt: this.s.t, endsAt: this.s.t + rc.sec * 1000, finished: [], runners: {}, fx: [], done: false };

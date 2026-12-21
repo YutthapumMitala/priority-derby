@@ -112,8 +112,11 @@ setInterval(() => {
 setInterval(save, 3000);
 
 // ---------- request helpers ----------
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
-const STATIC = new Set([...fs.readdirSync(PUB), ...fs.readdirSync(path.join(PUB, 'art')).map((f) => 'art/' + f)]);
+const MIME = { '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json' };
+const REFDIR = path.join(ROOT, 'docs', 'design-references'), REFS = new Set(fs.existsSync(REFDIR) ? fs.readdirSync(REFDIR).filter((f) => /\.(png|jpe?g|webp|json)$/i.test(f)) : []);
+const STATIC = new Set(fs.readdirSync(PUB));
+// All card/item art lives in one file (public/art.json) to keep the repo small; served at the old /art/<name>.svg URLs.
+const ART = JSON.parse(fs.readFileSync(path.join(PUB, 'art.json'), 'utf8'));
 function send(res, code, obj) { const b = JSON.stringify(obj); res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(b); }
 function body(req) {
   return new Promise((ok, bad) => {
@@ -130,7 +133,7 @@ const PLAYER_ACTS = {
   setCriteria: (p, a) => room.setCriteria(p, a[0]), setAvatar: (p, a) => room.setAvatar(p, a[0]),
   submitTask: (p, a) => room.submitTask(p, String(a[0]), a[1]), submitRank: (p, a) => room.submitRank(p, String(a[0]), a[1]),
   submitAnswer: (p, a) => room.submitAnswer(p, String(a[0]), String(a[1] || '')),
-  buy: (p, a) => room.buy(p, String(a[0])), bid: (p, a) => room.bid(p, a[0]),
+  buy: (p, a) => room.buy(p, String(a[0])), bid: (p, a) => room.bid(p, a[0]), ready: (p) => room.setReady(p),
   tap: (p, a) => { const n = Math.max(1, Math.min(10, a[0] | 0)); let r; for (let i = 0; i < n; i++) r = room.tap(p); return r; },
   useItem: (p, a) => room.useItem(p, String(a[0]), a[1] ? String(a[1]) : null, a[2] ? String(a[2]) : null)
 };
@@ -155,6 +158,8 @@ const HOST_ACTS = {
   themeOverride: (a) => { if (a[0] && !PD.CRIT.includes(a[0])) return { err: 'ไม่มีเกณฑ์นี้' }; room.s.themeOverride = a[0] || null; return { ok: true }; },
   themeEdit: (a) => { const [c, f, v] = a; if (!PD.CRIT.includes(c) || !TEXT_FIELDS.includes(f)) return { err: 'แก้ช่องนี้ไม่ได้' }; const t = String(v || '').slice(0, 90); (room.s.themeEdits[c] = room.s.themeEdits[c] || {})[f] = t; return { ok: true }; },
   ult: (a) => { const [k, f, v] = a, c = room.s.ultCfg[k]; if (!c || !(f in c)) return { err: 'ไม่มีค่านี้' }; const n = Math.max(1, Math.min(30, v | 0)); c[f] = n; return { ok: true }; },
+  // which external slide is on the projector; the slide files themselves stay on the Host's computer
+  slide: (a) => { const o = a[0] || {}, d = o.deck == null ? null : String(o.deck).slice(0, 40), i = o.idx | 0; if (i < 0 || i > 999) return { err: 'หน้าสไลด์ไม่ถูกต้อง' }; room.s.slide = { deck: d, idx: i, on: !!o.on }; return { ok: true }; },
   item: (a) => room.setItemConfig(String(a[0]), a[1]),
   pack: (a) => room.setPackConfig(String(a[0]), a[1]),
   shopSec: (a) => room.setShopSec(a[0] | 0),
@@ -183,7 +188,13 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'GET' && (p === '/' || p === '/host' || p === '/projector' || p === '/play')) { res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-store' }); return fs.createReadStream(path.join(PUB, 'index.html')).pipe(res); }
     if (req.method === 'GET' && STATIC.has(p.slice(1))) { res.writeHead(200, { 'content-type': MIME[path.extname(p)] || 'application/octet-stream', 'cache-control': 'no-cache' }); return fs.createReadStream(path.join(PUB, p.slice(1))).pipe(res); }
+    if (req.method === 'GET' && p.startsWith('/art/') && p.endsWith('.svg') && Object.hasOwn(ART, p.slice(5, -4))) { res.writeHead(200, { 'content-type': MIME['.svg'], 'cache-control': 'no-cache' }); return res.end(ART[p.slice(5, -4)]); }
     if (req.method === 'GET' && p === '/qr.svg') { res.writeHead(200, { 'content-type': MIME['.svg'], 'cache-control': 'no-store' }); return res.end(qrSvg(joinUrl())); }
+    if (req.method === 'GET' && p.startsWith('/design-ref/')) { // Host-only: owner's design references (docs/design-references), never sent to players
+      if (!hostOk(req, url)) return send(res, 401, { err: 'รหัส Host ไม่ถูกต้อง' });
+      const f = p.slice(12); if (!REFS.has(f)) return send(res, 404, { err: 'ไม่พบไฟล์' });
+      res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'private, max-age=3600' }); return fs.createReadStream(path.join(REFDIR, f)).pipe(res);
+    }
     if (req.method === 'GET' && p === '/api/info') return send(res, 200, { joinUrl: joinUrl(), players: room.s.order.length, step: room.step().id });
     if (req.method === 'GET' && p === '/events') {
       const view = ['player', 'host', 'projector'].includes(url.searchParams.get('view')) ? url.searchParams.get('view') : 'player';

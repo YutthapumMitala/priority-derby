@@ -23,6 +23,8 @@ function sse(view, token) { // keeps the latest state each client received
   await new Promise((r) => srv.stdout.on('data', (d) => { if (String(d).includes('พร้อมแล้ว')) r(); }));
   const out = {};
   assert.strictEqual((await req('POST', '/api/host', { m: 'next', a: [] }, { 'x-host-key': 'WRONG' })).status, 401, 'host key required');
+  const art = await req('GET', '/art/ic_cup.svg'); assert.ok(art.status === 200 && art.raw.startsWith('<svg'), 'bundled art served');
+  assert.strictEqual((await req('GET', '/art/toString.svg')).status, 404, 'unknown art name refused');
   // 110 players try to join at once: the server lets exactly 100 in and answers ROOM FULL to the rest
   let t0 = Date.now();
   const joins = await Promise.all(Array.from({ length: 110 }, (_, i) => req('POST', '/api/join', { nick: 'ผู้เล่น' + i, role: ['สัตวแพทย์', 'นักศึกษา', 'เจ้าของร้านกาแฟ'][i % 3] })));
