@@ -40,7 +40,8 @@
   }
   function keyLabel(g, k) {
     if (g === 'moscow') return { M: 'MUST', S: 'SHOULD', C: 'COULD', W: "WON'T" }[k];
-    if (g === 'kano') return (PD.KANO_TYPES.find((x) => x[0] === k) || [0, '-'])[1];
+    if (g === 'kano') return PD.KANO_TH[k] || '-';
+    if (g === 'evc') return (PD.EVC_BINS.find((x) => x[0] === k) || [0, '-'])[1];
     return PD.TECH.wsjf.slots[k];
   }
   function gameView(R, h, st) {
@@ -54,9 +55,7 @@
     if (st.kind === 'open') return headline + '<div class="pbox" style="font-size:1.8cqw;line-height:1.45;color:#fff;margin-bottom:1cqw">' + h.esc(pk.question.replace('{role}', '[บทบาทของคุณ]')) + '</div>' + wall(R, h, g);
     const mine = R.list().filter((p) => gs(p).world === top), ck = PD.techniqueChecks(pk, null);
     const pct = (i) => mine.length ? Math.round(mine.filter((p) => PD.techniqueChecks(pk, gs(p).placed)[i].ok).length / mine.length * 100) : 0;
-    const name = (id) => pk.cards.find((c) => c.id === id).name;
-    const rows = g === 'evc' ? ck.map((x, i) => '<div class="pbox row" style="gap:1cqw;flex-wrap:nowrap"><span class="num" style="min-width:9cqw;font-size:1.6cqw;color:var(--np2)">' + (x.id === 'best' ? 'คุ้มที่สุด' : 'ควรรอ') + '</span><b style="flex:1;color:#fff;font-size:1.6cqw">' + name(x.key) + '</b><span class="num" style="font-size:1.8cqw;color:var(--nbuff)">' + pct(i) + '%</span></div>').join('')
-      : ck.map((x, i) => { const c = pk.cards.find((y) => y.id === x.id); return '<div class="pbox row" style="gap:1cqw;flex-wrap:nowrap"><span class="num" style="min-width:10cqw;font-size:1.5cqw;color:var(--np2)">' + keyLabel(g, x.key) + '</span><span style="flex:1"><b style="color:#fff;font-size:1.5cqw">' + c.name + '</b>' + (c.why ? '<br><span class="ps">' + c.why + '</span>' : '') + '</span><span class="num" style="font-size:1.8cqw;color:var(--nbuff)">' + pct(i) + '%</span></div>'; }).join('');
+    const rows = ck.map((x, i) => { const c = pk.cards.find((y) => y.id === x.id); return '<div class="pbox row" style="gap:1cqw;flex-wrap:nowrap">' + ART.cardPic(c, 120, top).replace('inline-block;width:120px', 'inline-block;width:7cqw;border-radius:.6cqw') + '<span style="flex:1"><b style="color:#fff;font-size:1.6cqw">' + c.name + '</b><br><span class="num" style="font-size:1.5cqw;color:var(--np2)">' + keyLabel(g, x.key) + '</span></span><span class="num" style="font-size:1.8cqw;color:var(--nbuff)">' + pct(i) + '%</span></div>'; }).join('');
     return headline + '<div class="pgrid" style="grid-template-columns:1.25fr 1fr;align-items:start"><div class="pgrid"><div class="ps">เฉลยโลก ' + PD.WORLDS[top].name + ' · % ที่ตอบถูกในผู้เล่นโลกนี้ ' + mine.length + ' คน · โลกอื่นดูเฉลยของตัวเองบนมือถือ</div>' + rows + '</div>' +
       '<div class="pbox"><div class="ph" style="color:var(--ngold)">อันดับสะสม</div>' + leaders(R, h, 8) + '<div class="ps" style="margin-top:.6cqw">Criteria Alignment 8 + Technique Mastery 2 ต่อเกม</div></div></div>';
   }
@@ -163,12 +162,12 @@
       c.fillStyle = '#00000033'; c.beginPath(); c.ellipse(x, y, s * 2.2, s * 0.5, 0, 0, 7); c.fill();
       if (r.immuneUntil > t) { c.strokeStyle = '#ffd34d'; c.lineWidth = 3; c.beginPath(); c.arc(x, y - s * 2.6, s * 3, 0, 7); c.stroke(); }
       else if (r.shields) { c.strokeStyle = '#7fb2ff'; c.lineWidth = 2; c.beginPath(); c.arc(x, y - s * 2.6, s * 2.9, 0, 7); c.stroke(); }
-      const hit = r.effects.some((e) => e.kind === 'debuff'), boost = r.effects.some((e) => e.kind === 'buff' && e.until !== Infinity);
+      const hit = r.effects.some((e) => e.kind === 'debuff'), boost = r.effects.some((e) => e.kind === 'buff' && e.until < PD.FOREVER && e.until > t);
       if (boost && !r.finishAt) { c.strokeStyle = '#3ddc84aa'; c.lineWidth = 2; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(x - s * (3 + k), y - s * (1 + k * 1.2)); c.lineTo(x - s * (6 + k * 2), y - s * (1 + k * 1.2)); c.stroke(); } }
       const pose = r.finishAt ? (order[0] === p.id ? 'win' : 'f1') : hit ? 'stumble' : 'f' + (Math.floor(t / 60 + i * 3) % 8);
       const img = window.PDCHAR.sprite(p.avatar, p.lane, pose), hh = s * 5.6, ww = hh / 1.133;
       if (img.complete && img.naturalWidth) c.drawImage(img, x - ww / 2, y + s * 0.6 - hh, ww, hh);
-      if (hit || boost) { const e = r.effects.filter((q) => q.until !== Infinity && q.until > t).sort((a, b) => b.until - a.until)[0]; if (e) { const bx = x + ww * 0.32, by = y - hh * 0.95, rr = s * 1.3; c.fillStyle = e.kind === 'debuff' ? '#d42a24' : '#0a8048'; c.beginPath(); c.arc(bx, by, rr, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '700 ' + Math.round(rr * 1.1) + 'px Chakra Petch'; c.textAlign = 'center'; c.fillText((e.kind === 'debuff' ? '▼' : '▲') + Math.ceil((e.until - t) / 1000), bx, by + rr * 0.4); c.textAlign = 'left'; } }
+      if (hit || boost) { const e = r.effects.filter((q) => q.until < PD.FOREVER && q.until > t).sort((a, b) => b.until - a.until)[0]; if (e) { const bx = x + ww * 0.32, by = y - hh * 0.95, rr = s * 1.3; c.fillStyle = e.kind === 'debuff' ? '#d42a24' : '#0a8048'; c.beginPath(); c.arc(bx, by, rr, 0, 7); c.fill(); c.fillStyle = '#fff'; c.font = '700 ' + Math.round(rr * 1.1) + 'px Chakra Petch'; c.textAlign = 'center'; c.fillText((e.kind === 'debuff' ? '▼' : '▲') + Math.ceil((e.until - t) / 1000), bx, by + rr * 0.4); c.textAlign = 'left'; } }
       c.font = '700 ' + Math.round(s * 1.05) + 'px Anuphan'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = '#0b1a20'; const tag = p.lane + ' ' + p.nick; c.strokeText(tag, x, y + s * 1.7); c.fillStyle = '#fff'; c.fillText(tag, x, y + s * 1.7); c.textAlign = 'left';
     });
     if (done && race.result) { // podium in the track, just past the finish line

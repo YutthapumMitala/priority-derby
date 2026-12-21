@@ -28,6 +28,9 @@
   const KANO_ANS_TH = { like: 'ชอบ', expect: 'ควรมีอยู่แล้ว', neutral: 'เฉย ๆ', live: 'พอทนได้', dislike: 'ไม่ชอบ' };
   const KANO_TABLE = [['Q', 'A', 'A', 'A', 'O'], ['R', 'I', 'I', 'I', 'M'], ['R', 'I', 'I', 'I', 'M'], ['R', 'I', 'I', 'I', 'M'], ['R', 'R', 'R', 'R', 'Q']];
   const kanoClass = ([f, d]) => KANO_TABLE[KANO_ANS.indexOf(f)][KANO_ANS.indexOf(d)];
+  // Passive buffs last the whole race. A finite number, so it survives JSON (state.json, SSE) unlike Infinity.
+  const FOREVER = 9e15;
+  const KANO_TH = { M: 'ต้องมี', O: 'ยิ่งมากยิ่งดี', A: 'ว้าว ดึงดูดใจ', I: 'ไม่มีผล', R: 'ไม่อยากได้', Q: 'ขัดกันเอง' };
   const KANO_TYPES = [['M', 'Must-be', 'มีแล้วก็เป็นเรื่องปกติ แต่ไม่มีแล้วไม่พอใจ'], ['O', 'One-dimensional', 'มีดีขึ้นก็พอใจมากขึ้น ไม่มีแล้วไม่พอใจ'], ['A', 'Attractive', 'มีแล้วประทับใจ แต่ไม่มีอาจไม่รู้สึกขาด'], ['I', 'Indifferent', 'มีหรือไม่มีแทบไม่แตกต่าง'], ['R', 'Reverse', 'มีแล้วกลับไม่ชอบ']];
   const LV = ['น้อย', 'ปานกลาง', 'สูง'], LV3 = [null, 'ต่ำ', 'ปานกลาง', 'สูง'], SIZE3 = [null, 'เล็ก', 'กลาง', 'ใหญ่'];
   // EVC qualitative rule: value (benefit + harm if missing) against burden (cost + risk). Never shown to players as numbers.
@@ -35,6 +38,9 @@
   // WSJF: cost of delay (value lost + urgency) divided by job size. Players only see Low / Medium / High.
   const wsjfScore = (c) => (c.v + c.u) / c.size;
   function evcKey(cards) { const s = cards.slice().sort((a, b) => evcNet(b) - evcNet(a)); return { best: s[0].id, defer: s[s.length - 1].id }; }
+  // EVC bins for every card: B = best value (คุ้มมาก), O = okay (พอได้), D = defer (ควรรอ).
+  const EVC_BINS = [['B', 'คุ้มมาก'], ['O', 'พอได้'], ['D', 'ควรรอ']];
+  function evcBins(cards) { const k = evcKey(cards); return Object.fromEntries(cards.map((c) => [c.id, c.id === k.best ? 'B' : c.id === k.defer ? 'D' : 'O'])); }
   function wsjfKey(cards) { const s = cards.slice().sort((a, b) => wsjfScore(b) - wsjfScore(a)); return Object.fromEntries(s.map((c, i) => [c.id, i])); }
 
   const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -64,11 +70,11 @@
   // ---------- shop, auction, race ----------
   // shortcut: prices, stock and effect sizes are prototype defaults chosen by Claude, not measured in a real class. Host can edit price/stock/max; confirm before production.
   const ITEMS = {
-    speed_boost: { shop: 'racer', type: 'boost', name: 'Speed Boost', price: 12, stock: 10, max: 2, use: 'passive', desc: 'ม้าตัวเองเร็วขึ้น 0.5% ทั้งการแข่ง', fx: { buff: 0.5 } },
-    stamina_boost: { shop: 'racer', type: 'boost', name: 'Stamina Boost', price: 14, stock: 8, max: 1, use: 'passive', desc: 'เริ่มเหนื่อยช้าลง 2 วินาที', fx: { stamina: 2 } },
-    horse_shield: { shop: 'racer', type: 'boost', name: 'Shield', price: 18, stock: 6, max: 1, use: 'passive', desc: 'กันการโจมตี 1 ครั้ง', fx: { shield: 1 } },
-    acceleration: { shop: 'racer', type: 'boost', name: 'Acceleration', price: 12, stock: 10, max: 2, use: 'self', desc: 'กดใช้: เร็วขึ้น 3% นาน 4 วินาที', fx: { buff: 3, dur: 4 } },
-    skill_recovery: { shop: 'racer', type: 'boost', name: 'Skill Recovery', price: 10, stock: 10, max: 1, use: 'self', desc: 'กดใช้: ล้างผลโจมตีที่ตัวเองโดนอยู่', fx: { cleanse: 1 } },
+    speed_boost: { shop: 'racer', type: 'boost', name: 'Speed Boost', price: 8, stock: 10, max: 2, use: 'passive', desc: 'อัปเกรดตัวละคร: เร็วขึ้น 0.5% ทั้งการแข่ง', fx: { buff: 0.5 } },
+    stamina_boost: { shop: 'racer', type: 'boost', name: 'Stamina Boost', price: 8, stock: 8, max: 1, use: 'passive', desc: 'อัปเกรดตัวละคร: เริ่มเหนื่อยช้าลง 2 วินาที', fx: { stamina: 2 } },
+    horse_shield: { shop: 'racer', type: 'boost', name: 'Shield', price: 20, stock: 6, max: 1, use: 'self', desc: 'สกิลกด: กันการโจมตีทุกอย่าง 4 วินาที', fx: { immune: 4 } },
+    acceleration: { shop: 'racer', type: 'boost', name: 'Acceleration', price: 14, stock: 10, max: 2, use: 'self', desc: 'สกิลกด: เร็วขึ้น 3% นาน 4 วินาที', fx: { buff: 3, dur: 4 } },
+    skill_recovery: { shop: 'racer', type: 'boost', name: 'Skill Recovery', price: 16, stock: 10, max: 1, use: 'self', desc: 'สกิลกด: ล้างผลโจมตีที่ตัวเองโดนอยู่', fx: { cleanse: 1 } },
     cheer_boost: { shop: 'non', type: 'support', name: 'Cheer Boost', price: 8, stock: 40, max: 2, use: 'target', desc: 'ม้าเป้าหมายเร็วขึ้น 0.5% นาน 6 วินาที', fx: { buff: 0.5, dur: 6 } },
     guardian_charm: { shop: 'non', type: 'support', name: 'Guardian Charm', price: 16, stock: 20, max: 1, use: 'target', desc: 'ให้โล่กันการโจมตี 1 ครั้ง', fx: { shield: 1 } },
     recovery_signal: { shop: 'non', type: 'support', name: 'Recovery Signal', price: 12, stock: 20, max: 1, use: 'target', desc: 'ล้างผลโจมตีที่ม้าเป้าหมายโดนอยู่', fx: { cleanse: 1 } },
@@ -93,7 +99,7 @@
   const DEFAULT_ITEMS = clone(ITEMS);
 
   const CFG = {
-    tieMs: 50, ansMin: 20, ansMax: 180, maxPlayers: 100, gold: 100, shopSec: 60, shuffleLockSec: 10,
+    tieMs: 50, ansMin: 1, ansMax: 180, maxPlayers: 100, gold: 100, shopSec: 60, shopCap: 40, shuffleLockSec: 10,
     auction: { start: 10, inc: 2, base: 30, snipe: 5, ext: 5, max: 50 },
     // shortcut: race length and speeds are prototype defaults for a 30 s race, re-tune after a real class.
     race: { sec: 30, length: 210, tapCap: 8, buffCap: 3, debuffCap: 3, base: 3, tapGain: 6, fatigueAt: 20, fatigue: 2 },
@@ -148,13 +154,19 @@
     const order = cards.map((c) => ({ id: c.id, fit: cardFit(c, w) })).sort((a, b) => b.fit - a.fit);
     return { score, got, best, worst, order };
   }
-  // Technique Mastery 0-2. MoSCoW, Kano, WSJF: 4 checks x 0.5. EVC: best value 1 + defer 1.
+  // The correct placement for any game (also used by bots and tests). Kano is the two satisfaction answers [if present, if missing].
+  function answerKey(pk) {
+    const g = pk.game;
+    if (g === 'evc') return evcBins(pk.cards);
+    if (g === 'wsjf') return wsjfKey(pk.cards);
+    return Object.fromEntries(pk.cards.map((c) => [c.id, g === 'kano' ? c.iv.slice() : c.key]));
+  }
+  // Technique Mastery 0-2: 4 checks x 0.5 in every game. Kano is judged on the class the two answers give, by the standard table.
   function techniqueChecks(pk, placed) {
     const g = pk.game;
-    if (g === 'evc') { const k = evcKey(pk.cards); return [['best', k.best], ['defer', k.defer]].map(([id, key]) => ({ id, key, got: placed ? placed[id] : undefined, ok: !!placed && placed[id] === key, pts: 1 })); }
-    const wk = g === 'wsjf' ? wsjfKey(pk.cards) : null;
+    const ak = answerKey(pk);
     return pk.cards.map((c) => {
-      const key = g === 'kano' ? kanoClass(c.iv) : g === 'wsjf' ? wk[c.id] : c.key, got = placed ? placed[c.id] : undefined;
+      const raw = placed ? placed[c.id] : undefined, key = g === 'kano' ? kanoClass(c.iv) : ak[c.id], got = g === 'kano' ? (Array.isArray(raw) ? kanoClass(raw) : undefined) : raw;
       return { id: c.id, key, got, ok: got === key, pts: 0.5 };
     });
   }
@@ -162,14 +174,10 @@
   function validatePlacement(pk, placed) {
     if (!placed || typeof placed !== 'object' || Array.isArray(placed)) return 'ไม่มีข้อมูลการวาง';
     const ids = pk.cards.map((c) => c.id);
-    if (pk.game === 'evc') {
-      if (!ids.includes(placed.best) || !ids.includes(placed.defer)) return 'เลือกการ์ดคุ้มที่สุดและการ์ดที่ควรรอ';
-      if (placed.best === placed.defer) return 'การ์ดคุ้มที่สุดกับการ์ดที่ควรรอต้องเป็นคนละใบ';
-      return null;
-    }
     for (const id of ids) if (placed[id] === undefined) return 'วางการ์ดให้ครบ 4 ใบ';
     if (pk.game === 'moscow') { if (ids.some((id) => !['M', 'S', 'C', 'W'].includes(placed[id]))) return 'ชั้นไม่ถูกต้อง'; if (ids.filter((id) => placed[id] === 'M').length > pk.gate) return 'ชั้น MUST เกิน ' + pk.gate + ' ใบ'; }
-    if (pk.game === 'kano' && ids.some((id) => !['M', 'O', 'A', 'I', 'R'].includes(placed[id]))) return 'ประเภท Kano ไม่ถูกต้อง';
+    if (pk.game === 'kano' && ids.some((id) => !Array.isArray(placed[id]) || placed[id].length !== 2 || !placed[id].every((x) => KANO_ANS.includes(x)))) return 'เลื่อนระดับความพึงพอใจให้ครบทั้ง 2 แถบทุกใบ';
+    if (pk.game === 'evc' && ids.some((id) => !['B', 'O', 'D'].includes(placed[id]))) return 'ช่อง EVC ไม่ถูกต้อง';
     if (pk.game === 'wsjf' && (ids.some((id) => ![0, 1, 2, 3].includes(placed[id])) || new Set(ids.map((id) => placed[id])).size !== 4)) return 'แต่ละช่องวางได้ 1 ใบ';
     return null;
   }
@@ -179,6 +187,8 @@
     if (!pk || !Array.isArray(pk.cards) || pk.cards.length !== 4) return ['need 4 cards'];
     if (!txt(pk.title, 60) || !txt(pk.story, 200) || !txt(pk.question, 220)) errs.push('title/story/question text');
     if (!String(pk.question).includes('{role}')) errs.push('question must include {role}');
+    // The player's criterion ranked 1 is the world, so every pack needs one clear best card (fit 3) and one runner-up (fit 2) for it.
+    if (pk.world && CRIT.includes(pk.world) && pk.cards.every((c) => c.fit)) { const f = pk.cards.map((c) => c.fit[pk.world]); if (f.filter((x) => x === 3).length !== 1 || f.filter((x) => x === 2).length !== 1) errs.push('world criterion needs exactly one card at 3 and one at 2'); }
     for (const c of pk.cards) {
       if (!txt(c.name, 40) || !txt(c.desc || '-', 80)) errs.push(c.id + ' name/desc');
       if (!c.fit || CRIT.some((k) => !lvl(c.fit[k], 0, 3))) errs.push(c.id + ' fit must be 0-3');
@@ -276,7 +286,7 @@
     if (this.s.order.length >= CFG.maxPlayers) return { err: 'ROOM FULL ห้องเต็มแล้ว ' + CFG.maxPlayers + '/' + CFG.maxPlayers + ' คน', full: true };
     const id = 'p' + this.s.nextId++;
     this.s.players[id] = { id, nick, role, bot: !!isBot, joinedAt: this.s.t, crit: null, avatar: null, games: {},
-      status: null, gold: CFG.gold, items: {}, used: {}, freeUsed: false, ults: [], ultUsed: {}, notes: [] };
+      status: null, gold: CFG.gold, shopSpent: 0, items: {}, used: {}, freeUsed: false, ults: [], ultUsed: {}, notes: [] };
     this.s.order.push(id);
     return { ok: true, id };
   };
@@ -313,7 +323,7 @@
     if (!p) return { err: 'ไม่พบผู้เล่น' };
     if (st.phase !== game || st.kind !== 'open') return { err: 'ไม่อยู่ในช่วงคำถามปลายเปิด' };
     const n = charLen(text);
-    if (n < CFG.ansMin) return { err: 'อย่างน้อย ' + CFG.ansMin + ' ตัวอักษร (ตอนนี้ ' + n + ')' };
+    if (n < CFG.ansMin) return { err: 'พิมพ์คำตอบก่อนส่ง' };
     if (n > CFG.ansMax) return { err: 'ไม่เกิน ' + CFG.ansMax + ' ตัวอักษร' };
     const gs = this.gameState(p, game);
     if (gs.answer) return { err: 'ส่งคำตอบไปแล้ว' };
@@ -385,8 +395,9 @@
       else if (this.s.stock[x.item] <= 0) err = 'ของหมดแล้ว';
       else if (have >= it.max) err = 'ซื้อ ' + it.name + ' ครบจำนวนแล้ว';
       else if (p.gold < it.price) err = 'Gold ไม่พอ';
+      else if ((p.shopSpent || 0) + it.price > CFG.shopCap) err = 'ร้านใช้ได้ไม่เกิน ' + CFG.shopCap + ' Gold เก็บที่เหลือไว้ประมูล';
       if (err) { this.note(p, 'ซื้อ ' + it.name + ' ไม่สำเร็จ: ' + err + ' (ไม่เสียเงิน)', 'bad'); return; }
-      this.s.stock[x.item]--; p.items[x.item] = have + 1; p.gold -= it.price;
+      this.s.stock[x.item]--; p.items[x.item] = have + 1; p.gold -= it.price; p.shopSpent = (p.shopSpent || 0) + it.price;
       this.note(p, 'ซื้อ ' + it.name + ' สำเร็จ -' + it.price + ' Gold', 'good');
     });
   };
@@ -451,8 +462,8 @@
     const R = { startAt: this.s.t, endsAt: this.s.t + rc.sec * 1000, finished: [], runners: {}, fx: [], done: false };
     for (const id of racers) {
       const p = this.player(id), it = p.items;
-      R.runners[id] = { id, dist: 0, taps: 0, accepted: 0, tapTimes: [], effects: [], shields: (it.horse_shield || 0), stamina: (it.stamina_boost || 0) * ITEMS.stamina_boost.fx.stamina, immuneUntil: 0, finishAt: null, power: 0 };
-      for (let i = 0; i < (it.speed_boost || 0); i++) R.runners[id].effects.push({ kind: 'buff', pct: ITEMS.speed_boost.fx.buff, until: Infinity, src: id, name: 'Speed Boost' });
+      R.runners[id] = { id, dist: 0, taps: 0, accepted: 0, tapTimes: [], effects: [], shields: 0, stamina: (it.stamina_boost || 0) * ITEMS.stamina_boost.fx.stamina, immuneUntil: 0, finishAt: null, power: 0 };
+      for (let i = 0; i < (it.speed_boost || 0); i++) R.runners[id].effects.push({ kind: 'buff', pct: ITEMS.speed_boost.fx.buff, until: FOREVER, src: id, name: 'Speed Boost' });
     }
     this.s.race = R; this.logEv('เริ่มแข่งม้า');
   };
@@ -474,7 +485,7 @@
     if (fx.buff) { r.effects.push({ kind: 'buff', pct: fx.buff, until: t + fx.dur * 1000, src, name, ult: !!isUlt }); R.fx.push({ t, id: targetId, text: '+' + fx.buff + '%', tone: 'buff' }); }
     if (fx.debuff) { r.effects.push({ kind: 'debuff', pct: fx.debuff, until: t + fx.dur * 1000, src, name, ult: !!isUlt }); R.fx.push({ t, id: targetId, text: '-' + fx.debuff + '%', tone: 'debuff' }); }
     if (fx.shield) { r.shields += fx.shield; R.fx.push({ t, id: targetId, text: '+โล่', tone: 'shield' }); }
-    if (fx.dispel) { r.effects = r.effects.filter((e) => !(e.kind === 'buff' && e.until !== Infinity && !e.ult)); R.fx.push({ t, id: targetId, text: 'ล้างบัพ', tone: 'debuff' }); }
+    if (fx.dispel) { r.effects = r.effects.filter((e) => !(e.kind === 'buff' && e.until < FOREVER && !e.ult)); R.fx.push({ t, id: targetId, text: 'ล้างบัพ', tone: 'debuff' }); }
     if (fx.immune) { r.effects = r.effects.filter((e) => e.kind !== 'debuff'); r.immuneUntil = t + fx.immune * 1000; R.fx.push({ t, id: targetId, text: 'กันทุกอย่าง', tone: 'shield' }); }
     if (fx.noFatigue) { r.stamina = 999; R.fx.push({ t, id: targetId, text: 'ไม่เหนื่อย', tone: 'buff' }); }
     if (R.fx.length > 80) R.fx.splice(0, R.fx.length - 80);
@@ -638,9 +649,10 @@
         const g = st.phase, pk = room.pack(p, g), sharp = () => rand(s) < 0.65;
         if (st.kind === 'task' && due(p, 70)) {
           const placed = {};
-          if (g === 'evc') { const k = evcKey(pk.cards), ids = shuffle(s, pk.cards.map((c) => c.id)); placed.best = sharp() ? k.best : ids[0]; placed.defer = sharp() && k.defer !== placed.best ? k.defer : ids.find((x) => x !== placed.best); }
+          const ak = answerKey(pk);
+          if (g === 'evc') for (const c of pk.cards) placed[c.id] = sharp() ? ak[c.id] : 'BOD'[Math.floor(rand(s) * 3)];
           else if (g === 'wsjf') { const k = wsjfKey(pk.cards), ord = shuffle(s, [0, 1, 2, 3]); pk.cards.forEach((c, i) => { placed[c.id] = rand(s) < 0.6 ? k[c.id] : ord[i]; }); if (new Set(Object.values(placed)).size !== 4) Object.assign(placed, k); }
-          else for (const c of pk.cards) placed[c.id] = sharp() ? (g === 'kano' ? kanoClass(c.iv) : c.key) : g === 'kano' ? 'MOAIR'[Math.floor(rand(s) * 5)] : 'SCW'[Math.floor(rand(s) * 3)];
+          else for (const c of pk.cards) placed[c.id] = sharp() ? ak[c.id] : g === 'kano' ? [KANO_ANS[Math.floor(rand(s) * 5)], KANO_ANS[Math.floor(rand(s) * 5)]] : 'SCW'[Math.floor(rand(s) * 3)];
           room.submitTask(p.id, g, placed);
         }
         if (st.kind === 'rank' && p.crit && due(p, 50)) {
@@ -702,8 +714,8 @@
     return out;
   }
 
-  const API = { CRIT, CRIT_TH, CRIT_EN, CRIT_DESC, CLUE_TH, TECH, KANO_ANS_TH, KANO_TYPES, KANO_TUTORIAL: SC.KANO_TUTORIAL, kanoClass, evcKey, wsjfKey, evcNet, LV, LV3, SIZE3,
-    GAME_IDS, WORLDS, CONSTRAINT, EVENT, ITEMS, ITEM_TYPE_TH, ULTS, LOTS, FREE_SKILL, CFG, STEPS, PHASES, V,
+  const API = { CRIT, CRIT_TH, CRIT_EN, CRIT_DESC, CLUE_TH, TECH, KANO_ANS_TH, KANO_TYPES, KANO_TH, KANO_TUTORIAL: SC.KANO_TUTORIAL, kanoClass, evcKey, evcBins, EVC_BINS, answerKey, KANO_ANS, wsjfKey, evcNet, LV, LV3, SIZE3,
+    GAME_IDS, FOREVER, WORLDS, CONSTRAINT, EVENT, ITEMS, ITEM_TYPE_TH, ULTS, LOTS, FREE_SKILL, CFG, STEPS, PHASES, V,
     pack, packKeys: () => Object.keys(DEF), defaultPack: (k) => clone(DEF[k]), validatePack,
     applyConfig, criteriaScore, techniqueChecks, techniqueScore, themeFor, globalTheme, charLen, Room, Bots, selfTest };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.PD = API;

@@ -40,7 +40,7 @@ function sse(view, token) { // keeps the latest state each client received
   await Promise.all(P.map((p, i) => act(p, 'setAvatar', [{ hair: i % 6, style: i % 4, silk: i % 10, pattern: i % 4, acc: i % 7 }])));
   assert.ok((await act({ tok: 'nope' }, 'tap', [1])).status === 401, 'unknown token refused');
   const go = async (id) => { for (let k = 0; k < 80; k++) { const st = hs.last && hs.last.s; if (st && PD.STEPS[st.step].id === id) return; await host('next'); await sleep(150); } throw new Error('could not reach ' + id); };
-  const correct = (pk) => { const g = pk.game; if (g === 'evc') return PD.evcKey(pk.cards); if (g === 'wsjf') return PD.wsjfKey(pk.cards); return Object.fromEntries(pk.cards.map((c) => [c.id, g === 'kano' ? PD.kanoClass(c.iv) : c.key])); };
+  const correct = PD.answerKey;
   for (const g of PD.GAME_IDS) {
     await go(g + '.task');
     t0 = Date.now(); const rs = await Promise.all(P.map((p, i) => act(p, 'submitTask', [g, correct(PD.pack(CR[i % 6], g))]))); out['task_' + g] = { ms: Date.now() - t0, ok: rs.filter((r) => r.ok).length };

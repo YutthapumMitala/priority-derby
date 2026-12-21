@@ -29,7 +29,7 @@ const w = { bv: 3, un: 2, tu: 1 }, fit = (c) => Object.keys(w).reduce((s, k) => 
 const best = room.pack(room.player(me), 'moscow').cards.slice().sort((a, b) => fit(b) - fit(a)).map((c) => c.id).slice(0, 3);
 assert.ok(room.submitRank(me, 'moscow', best).ok);
 until('open');
-assert.ok(room.submitAnswer(me, 'moscow', 'สั้น').err, 'short answer rejected');
+assert.ok(room.submitAnswer(me, 'moscow', '   ').err, 'empty answer rejected');
 assert.ok(room.submitAnswer(me, 'moscow', 'ระบบรับเงินต้องมีก่อน เพราะไม่มีแล้วขายไม่ได้เลย').ok);
 assert.ok(room.submitAnswer(me, 'moscow', 'ส่งซ้ำอีกครั้งเพื่อดูว่าโดนปฏิเสธไหมนะ').err, 'one answer per game');
 until('reveal');
@@ -38,11 +38,19 @@ assert.strictEqual(g.tech, 2); assert.strictEqual(g.crit, 8); assert.strictEqual
 assert.ok(room.wallList().some((x) => x.id === me), 'answer on the wall');
 assert.strictEqual(room.total(room.player(me)), 10, 'open answers never add points');
 
-// EVC: best + defer, 1 point each
+// Kano: two satisfaction answers per card, judged on the Kano class they give
+go('kano'); until('task');
+const kano = room.pack(room.player(me), 'kano'), kk = PD.answerKey(kano);
+assert.ok(room.submitTask(me, 'kano', Object.fromEntries(kano.cards.map((c) => [c.id, 'A']))).err, 'old category answers refused');
+const kanoHalf = Object.fromEntries(kano.cards.map((c, i) => [c.id, i < 2 ? kk[c.id] : ['neutral', 'neutral']]));
+assert.ok(room.submitTask(me, 'kano', kanoHalf).ok);
+until('reveal'); assert.strictEqual(room.player(me).games.kano.tech, 1, 'two right classes = 1 point');
+// EVC: every card in a bin (คุ้มมาก / พอได้ / ควรรอ), 0.5 each
 go('evc'); until('task');
-const evc = room.pack(room.player(me), 'evc'), k = PD.evcKey(evc.cards);
-assert.ok(room.submitTask(me, 'evc', { best: k.best, defer: k.best }).err, 'best and defer must differ');
-assert.ok(room.submitTask(me, 'evc', { best: k.best, defer: k.defer }).ok);
+const evc = room.pack(room.player(me), 'evc'), k = PD.answerKey(evc);
+assert.deepStrictEqual(Object.values(k).sort().join(''), 'BDOO', 'one best, one defer, two okay');
+assert.ok(room.submitTask(me, 'evc', { [evc.cards[0].id]: 'B' }).err, 'every card needs a bin');
+assert.ok(room.submitTask(me, 'evc', k).ok);
 until('reveal'); assert.strictEqual(room.player(me).games.evc.tech, 2);
 
 go('top10');
@@ -79,5 +87,5 @@ for (const p of room.list()) assert.ok(p.gold >= 0, 'no negative Gold');
 for (const [k2, v] of Object.entries(room.s.stock)) assert.ok(v >= 0, 'stock not negative ' + k2);
 for (const x of room.s.sold.filter((y) => y.id)) { const p = room.player(x.id), u = PD.ULTS[x.lot]; assert.ok(u.phase === 1 ? p.status === 'racer' : p.status === 'nonracer', 'auction group respected'); }
 assert.strictEqual(room.s.sold.length, 8, '5 racer lots + 3 supporter lots');
-for (const p of room.list()) { const spentAuction = room.s.sold.filter((x) => x.id === p.id).reduce((s, x) => s + x.price, 0), spentShop = Object.entries(p.items).reduce((s, [k3, n]) => s + PD.ITEMS[k3].price * n, 0); assert.strictEqual(p.gold, 100 - spentAuction - spentShop, 'Gold spent exactly once for ' + p.nick); }
+for (const p of room.list()) { const spentAuction = room.s.sold.filter((x) => x.id === p.id).reduce((s, x) => s + x.price, 0), spentShop = Object.entries(p.items).reduce((s, [k3, n]) => s + PD.ITEMS[k3].price * n, 0); assert.strictEqual(p.gold, 100 - spentAuction - spentShop, 'Gold spent exactly once for ' + p.nick); assert.ok(spentShop <= PD.CFG.shopCap, 'shop cap kept, at least 60 Gold left for the auction'); }
 console.log('engine tests passed ·', room.s.sold.map((x) => x.lot + '=' + (x.id ? room.player(x.id).nick + ' ' + x.price : '-')).join(' · '), '· winner', room.player(R.result[0].id).nick);

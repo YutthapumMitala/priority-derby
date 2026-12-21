@@ -30,10 +30,10 @@ async def main():
     cdp=await ctx.new_cdp_session(pg)
     async def shot(pgx,name):
       ov=await pgx.evaluate('document.documentElement.scrollWidth > innerWidth+1'); log.append((name,'OVERFLOW' if ov else 'ok'))
-      await pgx.screenshot(path=f'shots/{TAG}-{name}.png')
+      await pgx.screenshot(path=f'shots/{TAG}-{name}.png', full_page=bool(os.environ.get('FULL')) and pgx is pg)
     async def tap(sel): await pg.locator(sel).first.click(); await pg.wait_for_timeout(220)
     async def touch_drag(src,dst):  # real touch events (CDP), the same path Android Chrome uses
-      await pg.evaluate("document.querySelector('.deck').scrollIntoView({block:'start'})"); await pg.wait_for_timeout(200)
+      await pg.evaluate("document.querySelector('.tray').scrollIntoView({block:'start'})"); await pg.wait_for_timeout(200)
       a=await pg.locator(src).first.bounding_box(); z=await pg.locator(dst).first.bounding_box()
       x0,y0=a['x']+a['width']/2,a['y']+a['height']/2; x1,y1=z['x']+z['width']/2,z['y']+min(30,z['height']/2)
       sy=await pg.evaluate('scrollY')
@@ -55,7 +55,7 @@ async def main():
     for c in ['bv','un','tu']: await tap(f'[data-act=pick][data-arg={c}]')
     await shot(pg,'p03-criteria'); await tap('[data-act=critOk]'); await pg.wait_for_timeout(600)
     await shot(pg,'p04-waiting'); await pj.wait_for_timeout(300); await shot(pj,'j01-lobby'); await shot(hp,'h01-lobby')
-    key=lambda g: pg.evaluate(f"(()=>{{const pk=H.room.pack(H.player(),'{g}');return pk.game==='evc'?PD.evcKey(pk.cards):pk.game==='wsjf'?PD.wsjfKey(pk.cards):Object.fromEntries(pk.cards.map(c=>[c.id,pk.game==='kano'?PD.kanoClass(c.iv):c.key]))}})()")
+    key=lambda g: pg.evaluate(f"PD.answerKey(H.room.pack(H.player(),'{g}'))")
     # ---- MoSCoW: one touch drag, one mouse drag, the rest by tap-to-place
     await until('moscow.scenario'); await pg.wait_for_timeout(700); await shot(pg,'p05-scenario'); await shot(pj,'j02-scenario')
     await until('moscow.task'); await pg.wait_for_timeout(700)
@@ -79,12 +79,20 @@ async def main():
     # ---- Kano, EVC, WSJF
     await until('kano.scenario'); await pg.wait_for_timeout(700); await shot(pg,'p10-kano-tutorial')
     await until('kano.task'); await pg.wait_for_timeout(700); k=await key('kano')
-    for cid,v in k.items(): await tap(f'[data-act=kano][data-arg="{cid}:{v}"]')
+    LV=['dislike','live','neutral','expect','like']
+    for n,(cid,v) in enumerate(k.items()):
+      for side in (0,1):
+        if n==0:  # slide the real range input on the first card
+          sel=f'input[data-arg="{cid}:{side}"]'
+          await pg.evaluate(f"(()=>{{const e=document.querySelector('{sel}');e.value={LV.index(v[side])};e.dispatchEvent(new Event('change',{{bubbles:true}}))}})()"); await pg.wait_for_timeout(150)
+        else: await tap(f'[data-act=kanoSet][data-arg="{cid}:{side}:{LV.index(v[side])}"]')
+    log.append(('kano-slider', await pg.evaluate(f"JSON.stringify(H.ui.placed.kano)")==json.dumps(k,separators=(',',':'),ensure_ascii=False) or await pg.evaluate("H.ui.placed.kano")))
     await shot(pg,'p11-kano'); await tap('[data-act=sendTask]')
     await until('evc.task'); await pg.wait_for_timeout(700); k=await key('evc')
-    await tap(f'[data-act=evc][data-arg="best:{k["best"]}"]'); await tap(f'[data-act=evc][data-arg="defer:{k["defer"]}"]')
+    for cid,v in k.items(): await tap(f'[data-act=sel][data-arg="{cid}"]'); await tap(f'[data-drop="evcPut:{v}"] [data-act=evcPut]')
     await shot(pg,'p12-evc'); await tap('[data-act=sendTask]')
     await until('evc.reveal'); await pg.wait_for_timeout(800); await shot(pg,'p13-evc-reveal')
+    log.append(('tech-kano-evc', await pg.evaluate("[H.player().games.kano.tech,H.player().games.evc.tech].join()")))
     await until('wsjf.task'); await pg.wait_for_timeout(700); k=await key('wsjf')
     order=sorted(k,key=lambda c:k[c]); first=order[1]; second=order[0]  # place 2 in the wrong order, fix with Move
     await tap(f'[data-act=sel][data-arg="{first}"]'); await tap('[data-drop="slot:0"] [data-act=slot]')
