@@ -3,13 +3,13 @@ const PD = require('../public/engine.js'), assert = require('assert');
 const out = {}, ms = (f) => { const a = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - a) / 1e6; };
 function room100() { const r = new PD.Room(9), b = new PD.Bots(r); b.ensure(100); return { r, b }; }
 
-// 1. 100 answers in the same millisecond: all accepted, none scored.
+// 1. 100 star cards in the same millisecond: all accepted.
 {
-  const { r } = room100(); r.jump('moscow'); while (r.step().kind !== 'open') r.next();
-  const before = r.list().map((p) => r.total(p)).join();
-  const t = ms(() => r.list().forEach((p) => r.submitAnswer(p.id, 'moscow', 'คำตอบยาวพอสำหรับ Response Wall ทดสอบหนึ่งร้อยคน')));
-  assert.strictEqual(r.wallList().length, 100); assert.strictEqual(r.list().map((p) => r.total(p)).join(), before, 'answers never change scores');
-  out.answers = { users: 100, submitMs: +t.toFixed(2), onWall: r.wallList().length, scoreChanged: false };
+  const { r } = room100(); r.jump('moscow'); while (r.step().kind !== 'task') r.next();
+  const card = r.pack(null, 'moscow').cards[1].id;
+  const t = ms(() => r.list().forEach((p) => r.submitPick(p.id, 'moscow', card)));
+  assert.strictEqual(r.list().filter((p) => p.games.moscow.pick === card).length, 100);
+  out.picks = { users: 100, submitMs: +t.toFixed(2), accepted: 100 };
 }
 // 2. Last item: every non-racer presses at the same millisecond for 1 unit. One winner, losers keep their Gold.
 {
@@ -47,8 +47,8 @@ function room100() { const r = new PD.Room(9), b = new PD.Bots(r); b.ensure(100)
 // 5. Full 60-minute workshop with 100 players, virtual time.
 {
   const { r, b } = room100(); let ticks = 0;
-  const t = ms(() => { while (r.step().phase !== 'conclusion') { r.tick(1000, () => b.act()); ticks++; } });
+  const t = ms(() => { while (r.step().phase !== 'conclusion') { if (r.step().kind === 'talk') r.next(); r.tick(1000, () => b.act()); ticks++; } });
   const R = r.s.race;
-  out.fullRun = { players: 100, virtualSec: Math.round(r.s.t / 1000), realMs: Math.round(t), msPerVirtualSec: +(t / ticks).toFixed(2), worlds: new Set(r.list().map((p) => p.crit[0])).size, raceSec: +((R.result[0].finishAt || R.endsAt) - R.startAt) / 1000, sold: r.s.sold.filter((x) => x.id).length + '/8' };
+  out.fullRun = { players: 100, virtualSec: Math.round(r.s.t / 1000), realMs: Math.round(t), msPerVirtualSec: +(t / ticks).toFixed(2), raceSec: +((R.result[0].finishAt || R.endsAt) - R.startAt) / 1000, sold: r.s.sold.filter((x) => x.id).length + '/8' };
 }
 console.log(JSON.stringify(out, null, 1));
