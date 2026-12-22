@@ -53,25 +53,24 @@ function base() {
   if (s.race) o.race = Object.assign({}, s.race, { fx: s.race.fx.slice(-30) });
   return o;
 }
-function projPlayer(pid) {
-  const s = room.s, keep = new Set([pid, ...(s.top10 || [])]);
+function projPlayer(pid, rk) {
+  const s = room.s, keep = new Set([pid, ...(s.top10 || [])]), me = room.player(pid), st = room.step();
+  let targets = null;
+  if (me && st.kind === 'market') targets = room.marketTargets(me).map((t) => ({ id: t.id, nick: t.nick, avatar: t.avatar, score: room.total(t) }));
   if (s.lot) { keep.add(s.lot.leader); s.lot.bids.slice(0, 8).forEach((b) => keep.add(b.id)); }
   s.sold.forEach((x) => keep.add(x.id));
   const o = base(); o.players = {};
   for (const id of keep) { const p = s.players[id]; if (p) o.players[id] = id === pid ? strip(p) : mini(p); }
-  o.order = [pid]; o.playerCount = s.order.length;
+  o.order = [pid]; o.playerCount = s.order.length; o.targets = targets;
+  if (me && !s.top10 && s.games.moscow.scored) o.myRank = rk().indexOf(me) + 1; // live rank under the avatar until Top 10 locks
   return o;
 }
 function projHost() { const o = base(); o.players = Object.fromEntries(Object.entries(room.s.players).map(([k, p]) => [k, strip(p)])); o.log = room.s.log.slice(-30); o.playerCount = room.s.order.length; return o; }
 function projProjector() {
   const s = room.s, st = room.step();
-  if (st.kind === 'raceRun' || st.kind === 'lot') { const o = projPlayer(null); delete o.players.null; o.order = s.order.slice(); o.log = s.log.slice(-3); return o; }
+  if (st.kind === 'raceRun' || st.kind === 'lot') { const o = projPlayer(null, () => []); delete o.players.null; o.order = s.order.slice(); o.log = s.log.slice(-3); return o; }
   const o = base(); o.playerCount = s.order.length;
-  const hidden = new Set(s.wall.hidden); // a hidden answer never reaches the projector
-  o.players = Object.fromEntries(Object.entries(s.players).map(([k, p]) => {
-    const q = strip(p); q.notes = []; q.games = Object.fromEntries(Object.entries(p.games).map(([g, x]) => [g, Object.assign({}, x, { answer: hidden.has(g + ':' + k) ? null : x.answer })]));
-    return [k, q];
-  }));
+  o.players = Object.fromEntries(Object.entries(s.players).map(([k, p]) => { const q = strip(p); q.notes = []; return [k, q]; }));
   return o;
 }
 
@@ -81,17 +80,17 @@ function rateFor(c) {
   const k = room.step().kind;
   if (c.view === 'host') return 500;
   if (k === 'raceRun') return c.view === 'projector' ? 100 : 200;
-  if (['lot', 'open', 'shopOpen'].includes(k)) return 200;
+  if (['lot', 'market', 'shopOpen'].includes(k)) return 200;
   return c.view === 'projector' ? 300 : 500;
 }
 function push(force) {
-  const now = Date.now(); let pub = {};
+  const now = Date.now(); let pub = {}, rkc = null; const rk = () => rkc || (rkc = room.ranked()); // one ranking per push, shared by every phone
   for (const c of clients) {
     if (!force && !c.urgent && now - c.sent < rateFor(c)) continue;
     let body;
     if (c.view === 'host') body = pub.host || (pub.host = JSON.stringify(projHost()));
     else if (c.view === 'projector') body = pub.proj || (pub.proj = JSON.stringify(projProjector()));
-    else body = JSON.stringify(c.pid && room.player(c.pid) ? projPlayer(c.pid) : projPlayer(null));
+    else body = JSON.stringify(c.pid && room.player(c.pid) ? projPlayer(c.pid, rk) : projPlayer(null, rk));
     if (body === c.last && now - c.sent < 10000 && !c.urgent) continue;
     c.last = body; c.sent = now; c.urgent = false;
     c.res.write('data: {"me":' + JSON.stringify(c.pid || null) + ',"wall":' + now + ',"s":' + body + '}\n\n');
@@ -131,32 +130,20 @@ const hostOk = (req, url) => (req.headers['x-host-key'] || url.searchParams.get(
 
 const PLAYER_ACTS = {
   setCriteria: (p, a) => room.setCriteria(p, a[0]), setAvatar: (p, a) => room.setAvatar(p, a[0]),
-  submitTask: (p, a) => room.submitTask(p, String(a[0]), a[1]), submitRank: (p, a) => room.submitRank(p, String(a[0]), a[1]),
-  submitAnswer: (p, a) => room.submitAnswer(p, String(a[0]), String(a[1] || '')),
+  submitTask: (p, a) => room.submitTask(p, String(a[0]), a[1]), submitPick: (p, a) => room.submitPick(p, String(a[0]), String(a[1] || '')),
+  market: (p, a) => room.marketBuy(p, String(a[0]), a[1] ? String(a[1]) : null),
   buy: (p, a) => room.buy(p, String(a[0])), bid: (p, a) => room.bid(p, a[0]), ready: (p) => room.setReady(p),
   tap: (p, a) => { const n = Math.max(1, Math.min(10, a[0] | 0)); let r; for (let i = 0; i < n; i++) r = room.tap(p); return r; },
   useItem: (p, a) => room.useItem(p, String(a[0]), a[1] ? String(a[1]) : null, a[2] ? String(a[2]) : null)
 };
-const TEXT_FIELDS = ['name', 'desc', 'scene', 'constraint', 'event'];
 const HOST_ACTS = {
   next: () => (room.next(), { ok: true }),
   jump: (a) => { if (!PD.PHASES.some((x) => x[0] === a[0])) return { err: 'ไม่มีช่วงนี้' }; if (room.phaseIndex(a[0]) <= room.s.step) return { err: 'ย้อนกลับไม่ได้' }; room.jump(a[0]); return { ok: true }; },
   pause: () => { room.s.paused = !room.s.paused; return { ok: true, paused: room.s.paused }; },
+  hold: () => { room.s.hold = !room.s.hold; return { ok: true, hold: room.s.hold }; }, // stops the countdown only; pause stops the game
   speed: (a) => { const k = +a[0]; if (![1, 5, 20].includes(k)) return { err: 'ความเร็ว 1, 5 หรือ 20' }; room.s.speed = k; return { ok: true }; },
-  // Response Wall controls. Answers are only highlighted or hidden, never scored or ranked.
-  wall: (a) => {
-    const [op, v] = a, w = room.s.wall, flip = (arr) => { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
-    const isKey = () => typeof v === 'string' && /^[a-z]+:p\d+$/.test(v) && PD.GAME_IDS.includes(v.split(':')[0]) && room.player(v.split(':')[1]);
-    if (op === 'hide' || op === 'hi') { if (!isKey()) return { err: 'ไม่พบคำตอบ' }; flip(op === 'hide' ? w.hidden : w.hi); return { ok: true }; }
-    if (op === 'anon') { w.anon = !w.anon; return { ok: true }; }
-    if (op === 'pause') { if (!w.paused) w.page = room.wallPage(Math.max(1, Math.ceil(room.wallList().length / 6))); w.paused = !w.paused; return { ok: true }; }
-    if (op === 'page') { w.page = Math.max(0, v | 0); w.paused = true; return { ok: true }; }
-    if (op === 'fw') { if (v && !PD.CRIT.includes(v)) return { err: 'ไม่มีเกณฑ์นี้' }; w.fw = v || null; w.page = 0; return { ok: true }; }
-    if (op === 'fg') { if (v && !PD.GAME_IDS.includes(v)) return { err: 'ไม่มีเกมนี้' }; w.fg = v || null; w.page = 0; return { ok: true }; }
-    return { err: 'คำสั่งไม่ถูกต้อง' };
-  },
-  themeOverride: (a) => { if (a[0] && !PD.CRIT.includes(a[0])) return { err: 'ไม่มีเกณฑ์นี้' }; room.s.themeOverride = a[0] || null; return { ok: true }; },
-  themeEdit: (a) => { const [c, f, v] = a; if (!PD.CRIT.includes(c) || !TEXT_FIELDS.includes(f)) return { err: 'แก้ช่องนี้ไม่ได้' }; const t = String(v || '').slice(0, 90); (room.s.themeEdits[c] = room.s.themeEdits[c] || {})[f] = t; return { ok: true }; },
+  set: (a) => room.setSet(String(a[0] || '')),
+  talk: (a) => room.setTalk(String(a[0] || ''), a[1] || null),
   ult: (a) => { const [k, f, v] = a, c = room.s.ultCfg[k]; if (!c || !(f in c)) return { err: 'ไม่มีค่านี้' }; const n = Math.max(1, Math.min(30, v | 0)); c[f] = n; return { ok: true }; },
   // which external slide is on the projector; the slide files themselves stay on the Host's computer
   slide: (a) => { const o = a[0] || {}, d = o.deck == null ? null : String(o.deck).slice(0, 40), i = o.idx | 0; if (i < 0 || i > 999) return { err: 'หน้าสไลด์ไม่ถูกต้อง' }; room.s.slide = { deck: d, idx: i, on: !!o.on }; return { ok: true }; },
@@ -172,13 +159,13 @@ const HOST_ACTS = {
 function applyAll() { PD.applyConfig(room.s.config); }
 function loadTest() { // in-process rehearsal on a throwaway room; the live room is untouched
   const keep = JSON.stringify(room.s.config), t0 = Date.now(), r = new PD.Room(11), b = new PD.Bots(r); b.ensure(100);
-  r.jump('moscow'); while (r.step().kind !== 'open') r.next();
-  const ta = Date.now(); r.list().forEach((p) => r.submitAnswer(p.id, 'moscow', 'คำตอบยาวพอสำหรับ Response Wall ทดสอบหนึ่งร้อยคน'));
-  const answered = r.wallList().length, answerMs = Date.now() - ta;
+  r.jump('moscow'); while (r.step().kind !== 'task') r.next();
+  const ta = Date.now(), card = r.pack(null, 'moscow').cards[0].id; r.list().forEach((p) => r.submitPick(p.id, 'moscow', card));
+  const answered = r.list().filter((p) => p.games.moscow && p.games.moscow.pick).length, answerMs = Date.now() - ta;
   const r2 = new PD.Room(12), b2 = new PD.Bots(r2); b2.ensure(100); const t1 = Date.now();
-  while (r2.step().phase !== 'conclusion') r2.tick(1000, () => b2.act());
+  while (r2.step().phase !== 'conclusion') { if (r2.step().kind === 'talk') r2.next(); r2.tick(1000, () => b2.act()); }
   PD.applyConfig(JSON.parse(keep));
-  return [['ส่งคำตอบพร้อมกัน 100 คน', 'ขึ้น Wall ' + answered + '/100 ใน ' + answerMs + ' ms'], ['จำลองครบ 1 รอบ 100 คน', (Date.now() - t1) + ' ms · ขาย Ultimate ' + r2.s.sold.filter((x) => x.id).length + '/' + r2.s.sold.length], ['รวม', (Date.now() - t0) + ' ms']];
+  return [['เลือกการ์ดเด็ดพร้อมกัน 100 คน', 'รับแล้ว ' + answered + '/100 ใน ' + answerMs + ' ms'], ['จำลองครบ 1 รอบ 100 คน', (Date.now() - t1) + ' ms · ขาย Ultimate ' + r2.s.sold.filter((x) => x.id).length + '/' + r2.s.sold.length], ['รวม', (Date.now() - t0) + ' ms']];
 }
 
 // ---------- http ----------

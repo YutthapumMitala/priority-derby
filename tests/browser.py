@@ -52,60 +52,52 @@ async def main():
     await tap('[data-act=av][data-arg="up:2"]'); await tap('[data-act=av][data-arg="jc:7"]'); await tap('[data-act=avTab][data-arg=bottom]'); await tap('[data-act=av][data-arg="low:3"]')
     log.append(('outfit-changes-picture', src0!=await pg.locator('.avprev img').get_attribute('src')))
     await shot(pg,'p02-outfit'); await tap('[data-act=avOk]'); await pg.wait_for_timeout(500)
+    await until('criteria.talk'); await pg.wait_for_timeout(600); await shot(pg,'p02b-talk'); await shot(pj,'j00-talk')
+    await until('criteria'); await pg.wait_for_timeout(600); await shot(pj,'j00b-criteria')
     for c in ['bv','un','tu']: await tap(f'[data-act=pick][data-arg={c}]')
     await shot(pg,'p03-criteria'); await tap('[data-act=critOk]'); await pg.wait_for_timeout(600)
     await shot(pg,'p04-waiting'); await pj.wait_for_timeout(300); await shot(pj,'j01-lobby'); await shot(hp,'h01-lobby')
     key=lambda g: pg.evaluate(f"PD.answerKey(H.room.pack(H.player(),'{g}'))")
-    # ---- MoSCoW: one touch drag, one mouse drag, the rest by tap-to-place
-    await until('moscow.scenario'); await pg.wait_for_timeout(700); await shot(pg,'p05-scenario'); await shot(pj,'j02-scenario')
-    await until('moscow.task'); await pg.wait_for_timeout(700)
-    k=await key('moscow'); ids=list(k.keys())
-    sy=await touch_drag(f'[data-drag="{ids[0]}"]','.bucket[data-drop="drop:'+k[ids[0]]+'"]')
-    log.append(('touch-drag', await pg.evaluate(f"H.ui.placed.moscow['{ids[0]}']")))
-    g=pg.locator(f'[data-drag="{ids[1]}"]').first; bx=await g.bounding_box(); tg=await pg.locator('.bucket[data-drop="drop:'+k[ids[1]]+'"]').first.bounding_box()
-    await pg.mouse.move(bx['x']+bx['width']/2,bx['y']+bx['height']/2); await pg.mouse.down(); await pg.mouse.move(tg['x']+tg['width']/2,tg['y']+tg['height']/2,steps=12); await pg.mouse.up(); await pg.wait_for_timeout(300)
-    log.append(('mouse-drag', await pg.evaluate(f"H.ui.placed.moscow['{ids[1]}']")))
-    for cid in ids[2:]: await tap(f'[data-act=sel][data-arg="{cid}"]'); await tap(f'[data-drop="drop:{k[cid]}"] [data-act=drop]')
-    await shot(pg,'p06-moscow'); await shot(pj,'j03-task'); await tap('[data-act=sendTask]')
-    await until('moscow.rank'); await pg.wait_for_timeout(700)
-    best=await pg.evaluate("(()=>{const p=H.player(),pk=H.room.pack(p,'moscow'),w={};p.crit.forEach((c,i)=>w[c]=3-i);const f=c=>Object.keys(w).reduce((s,k)=>s+w[k]*c.fit[k],0);return pk.cards.slice().sort((a,b)=>f(b)-f(a)).map(c=>c.id).slice(0,3)})()")
-    for cid in [best[1],best[0],best[2]]: await tap(f'[data-act=rankPick][data-arg="{cid}"]')
-    await tap('[data-act=rankMove][data-arg="1:-1"]'); log.append(('move-up', await pg.evaluate("H.ui.rank.moscow.join()")==','.join(best)))
-    await shot(pg,'p07-rank'); await tap('[data-act=sendRank]')
-    await until('moscow.open'); await pg.wait_for_timeout(700)
-    await pg.fill('#ans-moscow','ระบบรับเงินต้องมีก่อน เพราะไม่มีแล้วขายไม่ได้ ส่วนเครื่องไอศกรีมรอได้'); await pg.dispatch_event('#ans-moscow','input'); await tap('[data-act=sendAns]')
-    await pg.wait_for_timeout(1200); await shot(pg,'p08-open'); await shot(pj,'j04-wall-open')
-    await until('moscow.reveal'); await pg.wait_for_timeout(900); await shot(pg,'p09-reveal'); await shot(pj,'j05-reveal'); await shot(hp,'h02-reveal')
-    # ---- Kano, EVC, WSJF
-    await until('kano.scenario'); await pg.wait_for_timeout(700); await shot(pg,'p10-kano-tutorial')
-    await until('kano.task'); await pg.wait_for_timeout(700); k=await key('kano')
-    LV=['dislike','live','neutral','expect','like']
-    for n,(cid,v) in enumerate(k.items()):
-      for side in (0,1):
-        if n==0:  # slide the real range input on the first card
-          sel=f'input[data-arg="{cid}:{side}"]'
-          await pg.evaluate(f"(()=>{{const e=document.querySelector('{sel}');e.value={LV.index(v[side])};e.dispatchEvent(new Event('change',{{bubbles:true}}))}})()"); await pg.wait_for_timeout(150)
-        else: await tap(f'[data-act=kanoSet][data-arg="{cid}:{side}:{LV.index(v[side])}"]')
-    log.append(('kano-slider', await pg.evaluate(f"JSON.stringify(H.ui.placed.kano)")==json.dumps(k,separators=(',',':'),ensure_ascii=False) or await pg.evaluate("H.ui.placed.kano")))
-    await shot(pg,'p11-kano'); await tap('[data-act=sendTask]')
-    await until('evc.task'); await pg.wait_for_timeout(700); k=await key('evc')
-    for cid,v in k.items(): await tap(f'[data-act=sel][data-arg="{cid}"]'); await tap(f'[data-drop="evcPut:{v}"] [data-act=evcPut]')
-    await shot(pg,'p12-evc'); await tap('[data-act=sendTask]')
-    await until('evc.reveal'); await pg.wait_for_timeout(800); await shot(pg,'p13-evc-reveal')
-    log.append(('tech-kano-evc', await pg.evaluate("[H.player().games.kano.tech,H.player().games.evc.tech].join()")))
-    await until('wsjf.task'); await pg.wait_for_timeout(700); k=await key('wsjf')
-    order=sorted(k,key=lambda c:k[c]); first=order[1]; second=order[0]  # place 2 in the wrong order, fix with Move
-    await tap(f'[data-act=sel][data-arg="{first}"]'); await tap('[data-drop="slot:0"] [data-act=slot]')
-    await tap(f'[data-act=sel][data-arg="{second}"]'); await tap('[data-drop="slot:1"] [data-act=slot]')
-    await tap('[data-act=slotMove][data-arg="1:-1"]')
-    for cid in order[2:]: await tap(f'[data-act=sel][data-arg="{cid}"]'); await tap(f'[data-drop="slot:{k[cid]}"] [data-act=slot]')
-    log.append(('wsjf-queue', await pg.evaluate("JSON.stringify(H.ui.placed.wsjf)")==json.dumps({c:k[c] for c in sorted(k,key=lambda c:k[c])},separators=(',',':')) or await pg.evaluate("H.ui.placed.wsjf")))
-    await shot(pg,'p14-wsjf'); await tap('[data-act=sendTask]')
-    await until('wall'); await pg.wait_for_timeout(900); await shot(pg,'p15-score'); await shot(pj,'j06-wall'); await shot(hp,'h03-wall')
+    # ---- every game: one card at a time with big buttons (WSJF: tap in order), then the star card, then the market
+    best=lambda g: pg.evaluate(f"(()=>{{const p=H.player(),pk=H.room.pack(p,'{g}'),w={{}};p.crit.forEach((c,i)=>w[c]=3-i);const f=c=>Object.keys(w).reduce((s,k)=>s+w[k]*c.fit[k],0);return pk.cards.slice().sort((a,b)=>f(b)-f(a))[0].id}})()")
+    for n,g in enumerate(['moscow','kano','evc','wsjf']):
+      await until(g+'.talk'); await pg.wait_for_timeout(600)
+      if n==0: await shot(pg,'p04b-talk'); await shot(pj,'j01b-talk'); await shot(hp,'h01b-talk')
+      await until(g+'.scenario'); await pg.wait_for_timeout(700)
+      if n in (0,3): await shot(pg,f'p05-{g}-scenario'); await shot(pj,f'j02-{g}-scenario')
+      await until(g+'.task'); await pg.wait_for_timeout(700); k=await key(g)
+      if g=='wsjf':
+        for cid in sorted(k,key=lambda c:k[c]):
+          if cid==sorted(k,key=lambda c:k[c])[0]: await tap(f'[data-act=order][data-arg="{cid}"]'); await tap(f'[data-act=order][data-arg="{cid}"]')  # tap twice = remove, then again
+          await tap(f'[data-act=order][data-arg="{cid}"]')
+          if cid==sorted(k,key=lambda c:k[c])[1]: await shot(pg,'p06-wsjf-order')
+      elif g=='kano':  # two sliders per card: drag the real range input on card 1, tap faces on the rest
+        iv=await pg.evaluate("Object.fromEntries(H.room.pack(H.player(),'kano').cards.map(c=>[c.id,c.iv]))"); LV=['dislike','live','neutral','expect','like']
+        for i,cid in enumerate(iv):
+          for side in (0,1):
+            if i==0: await pg.evaluate(f"(()=>{{const e=document.querySelector('input[data-arg=\"{cid}:{side}\"]');e.value={LV.index(iv[cid][side])};e.dispatchEvent(new Event('change',{{bubbles:true}}))}})()"); await pg.wait_for_timeout(200)
+            else: await tap(f'[data-act=kanoSet][data-arg="{cid}:{side}:{LV.index(iv[cid][side])}"]')
+          if i==1: await shot(pg,'p06-kano-card')
+          await tap('[data-act=nextCard]')
+      else:
+        for i,cid in enumerate(k):
+          if i==1: await shot(pg,f'p06-{g}-card')
+          await tap(f'[data-act=put][data-arg="{k[cid]}"]')
+      await pg.wait_for_timeout(500); log.append((g+'-saved', await pg.evaluate(f"!!H.player().games.{g}.placed")))
+      await shot(pg,f'p07-{g}-star'); await tap(f'[data-act=pick1][data-arg="{await best(g)}"]'); await pg.wait_for_timeout(500)
+      if n==0: await shot(pg,'p08-done'); await shot(pj,'j03-task')
+      await until(g+'.reveal'); await pg.wait_for_timeout(900)
+      log.append((g+'-score', await pg.evaluate(f"[H.player().games.{g}.tech,H.player().games.{g}.crit].join()")))
+      if n in (0,1): await shot(pg,f'p09-{g}-reveal'); await shot(pj,f'j05-{g}-reveal')
+      await until(g+'.market'); await pg.wait_for_timeout(900)
+      await tap('[data-act=mbuy][data-arg=plus]'); await pg.locator('.tgt').first.click(); await pg.wait_for_timeout(1500)
+      if n==0: await shot(pg,'p10-market'); await shot(pj,'j06-market'); await shot(hp,'h02-market')
+    log.append(('bonus', await pg.evaluate("H.player().bonus")))
     await until('top10'); await pg.wait_for_timeout(2200); await shot(pg,'p16-top10'); await shot(pj,'j07-derby')
     st=await pg.evaluate('H.player().status')
     await until('shop.open'); await pg.wait_for_timeout(700)
-    await pg.locator('[data-act=buy]').first.click(); await pg.wait_for_timeout(900); await shot(pg,'p17-shop'); await shot(pj,'j08-shop')
+    await pg.locator('[data-act=buy]:not([disabled])').first.click(); await pg.wait_for_timeout(900); await shot(pg,'p17-shop-passive'); await shot(pj,'j08-shop')
+    await tap('[data-act=shopTab][data-arg=active]'); await shot(pg,'p17b-shop-active')
     await until('auction.nitro'); await pg.wait_for_timeout(1500); await shot(pg,'p18-auction'); await shot(pj,'j09-auction'); await shot(hp,'h04-auction')
     await until('auction.grandstand'); await pg.wait_for_timeout(1200); await shot(pg,'p19-auction2')
     await until('race.brief'); await pg.wait_for_timeout(700)
@@ -113,7 +105,9 @@ async def main():
     await pg.wait_for_timeout(500); await shot(pg,'p19b-lobby'); await shot(pj,'j09b-racer-lobby')
     await until('race.run'); await pg.wait_for_timeout(600)
     if st=='racer':
-      for i in range(25): await pg.locator('[data-tap]').dispatch_event('pointerdown'); await pg.wait_for_timeout(60)
+      rp=await pg.locator('#runpad').bounding_box(); log.append(('runpad-visible', rp is not None))
+      for i in range(25): await pg.touchscreen.tap(rp['x']+rp['width']/2, rp['y']+rp['height']/2); await pg.wait_for_timeout(60)
+      await pg.wait_for_timeout(400); log.append(('taps-counted', await pg.evaluate("H.room.s.race.runners[H.me].taps")))
     else:
       await pg.locator('[data-act=target]').first.click(); await pg.wait_for_timeout(200); await tap('[data-act=raceMode][data-arg=support]'); await tap('[data-act=useOn]')
     await pg.wait_for_timeout(5000); await shot(pg,'p20-race'); await shot(pj,'j10-race')
@@ -127,7 +121,7 @@ async def main():
     await shot(pj,'j12-slide'); await hp.locator('[data-act=presenter]').click(); await hp.wait_for_timeout(400)
     await hp.evaluate("document.querySelector('.presenter, .slist').scrollIntoView()"); await shot(hp,'h05-slides')
     await hp.evaluate("document.querySelector('.refgrid').scrollIntoView()"); await hp.wait_for_timeout(600); log.append(('repo-refs', await hp.locator('.refgrid .ref').count())); await shot(hp,'h06-gallery')
-    me=await pg.evaluate('(()=>{const p=H.player(),R=H.room;return {status:p.status,gold:p.gold,total:R.total(p),games:Object.fromEntries(PD.GAME_IDS.map(g=>[g,p.games[g]&&[p.games[g].crit,p.games[g].tech,p.games[g].world]])),notes:p.notes.slice(-2).map(n=>n.text)}})()')
+    me=await pg.evaluate('(()=>{const p=H.player(),R=H.room;return {status:p.status,gold:p.gold,total:R.total(p),games:Object.fromEntries(PD.GAME_IDS.map(g=>[g,p.games[g]&&[p.games[g].crit,p.games[g].tech]])),notes:p.notes.slice(-2).map(n=>n.text)}})()')
     print(json.dumps(me,ensure_ascii=False)); print('checks',log); print('errors',errs[:6])
     await b.close()
 try: asyncio.run(main())

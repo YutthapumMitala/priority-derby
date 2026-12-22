@@ -43,19 +43,18 @@ function sse(view, token) { // keeps the latest state each client received
   const correct = PD.answerKey;
   for (const g of PD.GAME_IDS) {
     await go(g + '.task');
-    t0 = Date.now(); const rs = await Promise.all(P.map((p, i) => act(p, 'submitTask', [g, correct(PD.pack(CR[i % 6], g))]))); out['task_' + g] = { ms: Date.now() - t0, ok: rs.filter((r) => r.ok).length };
-    assert.strictEqual(out['task_' + g].ok, 100, 'every player answers their own world in ' + g);
-    await go(g + '.rank');
-    await Promise.all(P.map((p, i) => act(p, 'submitRank', [g, PD.pack(CR[i % 6], g).cards.slice(0, 3).map((c) => c.id)])));
-    await go(g + '.open');
-    t0 = Date.now(); await Promise.all(P.map((p) => act(p, 'submitAnswer', [g, 'คำตอบทดสอบจากผู้เล่นจริงผ่านเครือข่าย ยาวพอสำหรับ Response Wall']))); out['answers_' + g] = { ms: Date.now() - t0 };
+    t0 = Date.now(); const rs = await Promise.all(P.map((p) => act(p, 'submitTask', [g, g === 'kano' ? Object.fromEntries(PD.pack('bv', g).cards.map((c) => [c.id, c.iv])) : correct(PD.pack('bv', g))]))); out['task_' + g] = { ms: Date.now() - t0, ok: rs.filter((r) => r.ok).length };
+    assert.strictEqual(out['task_' + g].ok, 100, 'every player answers in ' + g);
+    await Promise.all(P.map((p) => act(p, 'submitPick', [g, PD.pack('bv', g).cards[0].id])));
     await go(g + '.reveal'); await sleep(700);
-    const st = hs.last.s; assert.ok(Object.values(st.players).every((p) => p.games[g].tech === 2), 'full technique marks in ' + g);
+    const st = hs.last.s; assert.ok(Object.values(st.players).every((p) => p.games[g].tech === PD.PTS.tech), 'full technique marks in ' + g);
+    await go(g + '.market'); await sleep(600);
+    if (g === 'moscow') { // every phone gets its 3 sabotage targets; 100 buys in the same moment
+      assert.ok(streams.every((c) => c.last.s.targets && c.last.s.targets.length === 3), 'every phone sees 3 targets');
+      t0 = Date.now(); const ms2 = await Promise.all(P.map((p, i) => act(p, 'market', [i % 2 ? 'guard' : 'drain', streams[i].last.s.targets[0].id]))); out.market100 = { ms: Date.now() - t0, ok: ms2.filter((r) => r.ok).length, errs: [...new Set(ms2.filter((r) => !r.ok).map((r) => r.err))] };
+      assert.ok(out.market100.ok >= 90 && out.market100.errs.every((e) => e === 'เหรียญไม่พอ'), 'market buys accepted; the only refusals are players drained in the same moment');
+    }
   }
-  // wall moderation reaches the projector: a hidden answer never arrives there
-  const hideKey = 'moscow:' + P[0].id; await host('wall', ['hide', hideKey]); await sleep(500);
-  assert.strictEqual(proj.last.s.players[P[0].id].games.moscow.answer, null, 'hidden answer not sent to projector');
-  assert.ok(proj.last.s.players[P[1].id].games.moscow.answer, 'other answers still on the projector');
   await go('top10'); await sleep(600);
   let st = hs.last.s; assert.strictEqual(st.top10.length, 10);
   const racers = new Set(st.top10), non = P.filter((p) => !racers.has(p.id));
@@ -65,6 +64,12 @@ function sse(view, token) { // keeps the latest state each client received
   const wrong = await act([...racers].map((id) => P.find((p) => p.id === id))[0], 'buy', ['banana_peel']); assert.ok(wrong.err, 'racer blocked from non-racer shop');
   await sleep(600); st = hs.last.s; assert.strictEqual(st.stock.dark_snare, 0); out.lastItem.sold = non.filter((p) => st.players[p.id].items.dark_snare).length; assert.strictEqual(out.lastItem.sold, 1);
   assert.strictEqual(non.filter((p) => st.players[p.id].gold !== 100).length, 1, 'only the buyer paid');
+  { // Host stops the clock: every screen keeps the same time left, the server still answers
+    const left = () => { const s = hs.last.s; return s.shopEndsAt - s.t; };
+    assert.ok((await host('hold')).hold); await sleep(600); const l0 = left(); await sleep(1500); assert.ok(Math.abs(left() - l0) < 5, 'time left frozen'); assert.ok(proj.last.s.hold && streams[0].last.s.hold);
+    assert.ok((await act(non[0], 'buy', ['banana_peel'])).ok); await sleep(600); assert.strictEqual(hs.last.s.players[non[0].id].items.banana_peel, 1, 'shop sells while the clock is stopped');
+    assert.strictEqual((await host('hold')).hold, false);
+  }
   await go('auction.nitro');
   t0 = Date.now(); const bids = await Promise.all(P.map((p) => act(p, 'bid', [10]))); out.bid100 = { ms: Date.now() - t0, accepted: bids.filter((b) => b.ok).length };
   await sleep(500); st = hs.last.s; assert.ok(racers.has(st.lot.leader), 'racer auction leader is a racer'); assert.strictEqual(st.lot.top, 10);
